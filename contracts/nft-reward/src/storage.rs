@@ -1,5 +1,5 @@
-use crate::{NftData, NftCore, NftMetadata};
-use soroban_sdk::{symbol_short, Address, Env, Vec, Symbol};
+use crate::{NftCore, NftData, NftMetadata};
+use soroban_sdk::{symbol_short, Address, Env, Symbol, Vec};
 
 /// Storage layer for NFTs.
 pub struct Storage;
@@ -17,6 +17,12 @@ impl Storage {
     const MINTER_KEY: soroban_sdk::Symbol = symbol_short!("MNTR");
     const REWARD_MGR_KEY: soroban_sdk::Symbol = symbol_short!("RWDMGR");
     const HAS_AUTH_KEY: soroban_sdk::Symbol = symbol_short!("HAUTH");
+    const NFT_VERSION_KEY: soroban_sdk::Symbol = symbol_short!("NFTVER");
+    const HUNT_NFT_COUNT_KEY: soroban_sdk::Symbol = symbol_short!("HNFCNT");
+    const ALL_NFTS_KEY: soroban_sdk::Symbol = symbol_short!("ALLNFTS");
+    const TOTAL_HUNTS_KEY: soroban_sdk::Symbol = symbol_short!("TOTHUNTS");
+    const TOTAL_OWNERS_KEY: soroban_sdk::Symbol = symbol_short!("TOTOWNRS");
+    const CONTRACT_VERSION_KEY: soroban_sdk::Symbol = symbol_short!("CVER");
 
     fn nft_key(nft_id: u64) -> (soroban_sdk::Symbol, u64) {
         (Self::NFT_KEY, nft_id)
@@ -66,9 +72,15 @@ impl Storage {
         (symbol_short!("AUTH"), contract.clone())
     }
 
-    pub fn remove_nft(env: &Env, nft_id: u64) {
-        let key = Self::nft_key(nft_id);
-        env.storage().persistent().remove(&key);
+    fn operator_key(
+        owner: &Address,
+        operator: &Address,
+    ) -> (soroban_sdk::Symbol, Address, Address) {
+        (symbol_short!("OPER"), owner.clone(), operator.clone())
+    }
+
+    fn locker_key(locker: &Address) -> (soroban_sdk::Symbol, Address) {
+        (symbol_short!("LOCKER"), locker.clone())
     }
 
     pub fn save_admin(env: &Env, admin: &Address) {
@@ -114,7 +126,10 @@ impl Storage {
     // --- Authorized cross-contract callers ---
 
     pub fn has_authorized_contracts(env: &Env) -> bool {
-        env.storage().instance().get(&Self::HAS_AUTH_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::HAS_AUTH_KEY)
+            .unwrap_or(false)
     }
 
     pub fn add_authorized_contract(env: &Env, contract: &Address) {
@@ -162,14 +177,16 @@ impl Storage {
         // Check if NFT ID already exists to avoid duplicates
         if all_nfts.first_index_of(nft.nft_id).is_none() {
             all_nfts.push_back(nft.nft_id);
-            env.storage().persistent().set(&Self::ALL_NFTS_KEY, &all_nfts);
+            env.storage()
+                .persistent()
+                .set(&Self::ALL_NFTS_KEY, &all_nfts);
         }
     }
 
     pub fn get_nft(env: &Env, nft_id: u64) -> Option<NftData> {
         let core_key = Self::nft_core_key(nft_id);
         let core: Option<NftCore> = env.storage().persistent().get(&core_key);
-        
+
         let meta_key = Self::nft_metadata_key(nft_id);
         let meta: Option<NftMetadata> = env.storage().persistent().get(&meta_key);
 
@@ -207,7 +224,9 @@ impl Storage {
             .unwrap_or_else(|| Vec::new(env));
         if let Some(idx) = all_nfts.first_index_of(nft_id) {
             all_nfts.remove(idx);
-            env.storage().persistent().set(&Self::ALL_NFTS_KEY, &all_nfts);
+            env.storage()
+                .persistent()
+                .set(&Self::ALL_NFTS_KEY, &all_nfts);
         }
     }
 
