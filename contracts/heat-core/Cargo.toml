@@ -1,0 +1,21 @@
+[package]
+name = "heat-core"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+reward-interface = { path = "../reward-interface" }
+heat-migration = { path = "../migration", package = "heat-migration" }
+common = { path = "../common", package = "heat-common" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+nft_reward = { path = "../nft-reward", package = "nft-reward" }
+reward-manager = { path = "../reward-manager", package = "reward-manager" }
+
