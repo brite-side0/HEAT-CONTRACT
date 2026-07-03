@@ -633,6 +633,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 
 [[package]]
+name = "heat-common"
+version = "0.0.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "heat-core"
+version = "0.0.0"
+dependencies = [
+ "heat-common",
+ "heat-migration",
+ "nft-reward",
+ "reward-interface",
+ "reward-manager",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "heat-migration"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -654,24 +680,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
 dependencies = [
  "digest",
-]
-
-[[package]]
-name = "heat-core"
-version = "0.0.0"
-dependencies = [
- "heat-migration",
- "nft-reward",
- "reward-interface",
- "reward-manager",
- "soroban-sdk",
-]
-
-[[package]]
-name = "heat-migration"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
 ]
 
 [[package]]

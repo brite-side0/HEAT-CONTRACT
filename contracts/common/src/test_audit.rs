@@ -1,8 +1,6 @@
 #![cfg(test)]
 
-use crate::audit::{
-    AuditEvent, ACTION_BLACKLIST_ADD, ACTION_EMERGENCY, ACTION_PAUSE, TOPIC_AUDIT,
-};
+use crate::audit::{AuditEvent, ACTION_BLACKLIST_ADD, ACTION_EMERGENCY, ACTION_PAUSE, TOPIC_AUDIT};
 use crate::audit_emitter::{detail, emit_audit_event};
 use soroban_sdk::{
     contract, contractimpl, symbol_short,
@@ -54,7 +52,13 @@ fn pause_event_has_correct_topics_and_payload() {
     let contract_name = symbol_short!("common");
 
     let id = emit_within_contract(&env, || {
-        emit_audit_event(&env, &admin, ACTION_PAUSE, contract_name.clone(), Vec::new(&env));
+        emit_audit_event(
+            &env,
+            &admin,
+            ACTION_PAUSE,
+            contract_name.clone(),
+            Vec::new(&env),
+        );
     });
 
     let (emitter, topics, event) = read_single_event(&env);
