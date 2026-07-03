@@ -1,8 +1,7 @@
 use soroban_sdk::{contracttype, Address, Vec};
 
 pub use reward_interface::{
-    resolve_tier_amount, tiers_are_strictly_ascending, RewardConfig, TierError,
-    TimeBasedRewardTier,
+    resolve_tier_amount, tiers_are_strictly_ascending, RewardConfig, TierError, TimeBasedRewardTier,
 };
 
 /// Semantic versioning struct.
@@ -136,4 +135,14 @@ pub struct PoolAuditEntry {
     pub timestamp: u64,
     /// The XLM amount involved, if applicable.
     pub amount: Option<i128>,
+}
+
+/// Outcome of resolving a hunt's reward distribution.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResolutionStatus {
+    /// Rewards were fully distributed to the winner(s).
+    Completed,
+    /// The pool was refunded to the creator (e.g. hunt cancelled or expired).
+    Refunded,
 }

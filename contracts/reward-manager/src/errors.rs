@@ -60,4 +60,7 @@ pub enum RewardErrorCode {
 
     /// No pending failed NFT mint found for retry.
     NftMintPendingNotFound = 23,
+
+    /// No distribution record exists for the given hunt/player.
+    DistributionNotFound = 24,
 }
