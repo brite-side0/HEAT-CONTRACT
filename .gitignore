@@ -1,0 +1,14 @@
+# Rust's output directory
+target
+
+# Local settings
+.soroban
+.stellar
+
+# Claude Code worktrees
+.claude/worktrees/
+
+node_modules/
+dist/
+.env
+*.log
