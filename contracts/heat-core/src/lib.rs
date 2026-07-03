@@ -4,16 +4,17 @@ use crate::storage::Storage;
 use crate::types::{
     AnswerIncorrectEvent, Clue, ClueAddedEvent, ClueAliasesAddedEvent, ClueCompletedEvent,
     ClueInfo, CreatorBlacklistedEvent, CreatorRemovedFromBlacklistEvent, Hunt, HuntActivatedEvent,
-    HuntCancelledEvent, HuntCompletedEvent, HuntCreatedEvent, HuntDeactivatedEvent,
-    HuntStatusChangedEvent, HuntStatistics, HuntStatus, LeaderboardEntry, LeaderboardIndexEntry, PlayerProgress,
-    PlayerRegisteredEvent, RateLimitStatus, RewardClaimFailedEvent, RewardClaimedEvent,
-    RewardConfig, RewardManagerSetEvent, TimeBonusConfig,
+    HuntCache, HuntCancelledEvent, HuntCompletedEvent, HuntCreatedEvent, HuntDeactivatedEvent,
+    HuntStatistics, HuntStatus, HuntStatusChangedEvent, LeaderboardEntry, LeaderboardIndexEntry,
+    PlayerProgress, PlayerRegisteredEvent, RateLimitStatus, RewardClaimFailedEvent,
+    RewardClaimedEvent, RewardConfig, RewardManagerSetEvent, TimeBonusConfig,
 };
 use reward_interface::RewardErrorCode;
+use soroban_sdk::xdr::ToXdr;
 use soroban_sdk::{
-    contract, contractimpl, Address, Bytes, BytesN, Env, IntoVal, String, Symbol, Val, Vec, TryFromVal,
+    contract, contractimpl, Address, Bytes, BytesN, Env, IntoVal, String, Symbol, TryFromVal, Val,
+    Vec,
 };
-use soroban_sdk::xdr::ToXdr; 
 
 const MAX_TITLE_BYTES: u32 = 200;
 const MAX_DESCRIPTION_BYTES: u32 = 2000;
@@ -49,10 +50,49 @@ impl HeatCore {
     }
 
     fn get_player_total_completed_hunts(env: &Env, player: &Address) -> u32 {
-    // This would ideally use a global player stats storage
-    // For now, we can implement a simple version or extend Storage
+        // This would ideally use a global player stats storage
+        // For now, we can implement a simple version or extend Storage
         Storage::get_player_completed_hunt_count(env, player)
-}
+    }
+
+    /// Returns the compact `HuntCache` for `hunt_id`, loading the full `Hunt`
+    /// and warming the cache on a miss. Errors if the hunt does not exist.
+    fn get_hunt_cache_or_load(env: &Env, hunt_id: u64) -> Result<HuntCache, HuntErrorCode> {
+        if let Some(cache) = Storage::get_hunt_cache(env, hunt_id) {
+            return Ok(cache);
+        }
+        let hunt = Storage::get_hunt(env, hunt_id).ok_or(HuntErrorCode::HuntNotFound)?;
+        Storage::save_hunt_cache(env, &hunt);
+        Ok(HuntCache::from_hunt(&hunt))
+    }
+
+    /// Loads the hunt cache and requires the hunt to be `Active`; used by the
+    /// registration and answer-submission hot paths.
+    fn validate_hunt_active_cached(env: &Env, hunt_id: u64) -> Result<HuntCache, HuntErrorCode> {
+        let cache = Self::get_hunt_cache_or_load(env, hunt_id)?;
+        if cache.status != HuntStatus::Active {
+            return Err(HuntErrorCode::HuntNotActive);
+        }
+        Ok(cache)
+    }
+
+    /// Emits a `HuntStatusChanged` event so off-chain indexers can track lifecycle transitions.
+    fn emit_hunt_status_changed(
+        env: &Env,
+        hunt_id: u64,
+        old_status: HuntStatus,
+        new_status: HuntStatus,
+        changed_at: u64,
+    ) {
+        let event = HuntStatusChangedEvent {
+            hunt_id,
+            old_status,
+            new_status,
+            changed_at,
+        };
+        env.events()
+            .publish((Symbol::new(env, "HuntStatusChanged"), hunt_id), event);
+    }
 
     /// Pauses all player operations (registrations, answers, rewards) globally.
     pub fn pause_contract(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
@@ -89,7 +129,6 @@ impl HeatCore {
         Ok(())
     }
 
-
     /// Creates a new scavenger hunt with the provided metadata.
     ///
     /// # Arguments
@@ -123,13 +162,9 @@ impl HeatCore {
         }
 
         // Validate and sanitize title/description at byte level
-        let title = crate::sanitization::StringSanitizer::sanitize(
-            &env,
-            &title,
-            MAX_TITLE_BYTES,
-            false,
-        )
-        .map_err(|_| HuntErrorCode::InvalidTitle)?;
+        let title =
+            crate::sanitization::StringSanitizer::sanitize(&env, &title, MAX_TITLE_BYTES, false)
+                .map_err(|_| HuntErrorCode::InvalidTitle)?;
 
         let description = crate::sanitization::StringSanitizer::sanitize(
             &env,
@@ -147,8 +182,7 @@ impl HeatCore {
 
         // Initialize reward config with zero pool
         let reward_config = RewardConfig::new(
-            &env,
-            0,     // xlm_pool: zero initially
+            &env, 0,     // xlm_pool: zero initially
             false, // nft_enabled: false initially
             None,  // nft_contract: None initially
             0,     // max_winners: 0 initially
@@ -225,7 +259,8 @@ impl HeatCore {
             Some(template_hunt.start_multiplier_bps),
         )?;
 
-        let template_clues = Storage::list_clues_for_hunt(&env, template_hunt_id, 0, MAX_CLUES_PER_HUNT);
+        let template_clues =
+            Storage::list_clues_for_hunt(&env, template_hunt_id, 0, MAX_CLUES_PER_HUNT);
         let mut hunt = Storage::get_hunt(&env, hunt_id).ok_or(HuntErrorCode::HuntNotFound)?;
 
         for i in 0..template_clues.len() {
@@ -254,8 +289,10 @@ impl HeatCore {
                 is_required: cloned_clue.is_required,
                 difficulty: cloned_clue.difficulty,
             };
-            env.events()
-                .publish((Symbol::new(&env, "ClueAdded"), hunt_id, cloned_clue.clue_id), event);
+            env.events().publish(
+                (Symbol::new(&env, "ClueAdded"), hunt_id, cloned_clue.clue_id),
+                event,
+            );
         }
 
         Storage::save_hunt(&env, &hunt);
@@ -438,12 +475,13 @@ impl HeatCore {
         }
         hunt.creator.require_auth();
 
-        let mut clue = Storage::get_clue_or_error(&env, hunt_id, clue_id).map_err(HuntErrorCode::from)?;
+        let mut clue =
+            Storage::get_clue_or_error(&env, hunt_id, clue_id).map_err(HuntErrorCode::from)?;
 
         for i in 0..answers.len() {
             let answer = answers.get(i).unwrap();
-            let hash =
-                Self::normalize_and_hash_answer(&env, hunt_id, clue_id, &answer).map_err(HuntErrorCode::from)?;
+            let hash = Self::normalize_and_hash_answer(&env, hunt_id, clue_id, &answer)
+                .map_err(HuntErrorCode::from)?;
             clue.answer_hashes.push_back(hash);
         }
 
@@ -545,13 +583,9 @@ impl HeatCore {
         clue_id: u32,
         answer: &String,
     ) -> Result<BytesN<32>, HuntError> {
-        let answer = crate::sanitization::StringSanitizer::sanitize(
-            env,
-            answer,
-            MAX_ANSWER_LENGTH,
-            false,
-        )
-        .map_err(|_| HuntError::InvalidAnswer)?;
+        let answer =
+            crate::sanitization::StringSanitizer::sanitize(env, answer, MAX_ANSWER_LENGTH, false)
+                .map_err(|_| HuntError::InvalidAnswer)?;
         let n = answer.len();
         if n == 0 {
             return Err(HuntError::InvalidAnswer);
@@ -587,8 +621,6 @@ impl HeatCore {
         b.is_ascii_whitespace()
     }
 
-
-
     fn validate_rarity(v: u32) -> bool {
         v <= 5
     }
@@ -602,11 +634,7 @@ impl HeatCore {
     /// (slowest) tier's amount is used as a fallback. If the pool has no
     /// tiers configured (or is unreachable), this falls back to the
     /// flat `hunt.reward_config.reward_per_winner()` amount.
-    fn resolve_reward_amount(
-        env: &Env,
-        hunt: &Hunt,
-        progress: &PlayerProgress,
-    ) -> i128 {
+    fn resolve_reward_amount(env: &Env, hunt: &Hunt, progress: &PlayerProgress) -> i128 {
         let reward_manager_addr = match Storage::get_reward_manager(env) {
             Some(addr) => addr,
             None => return hunt.reward_config.reward_per_winner(),
@@ -626,7 +654,8 @@ impl HeatCore {
                 args,
             )
             .ok()
-            .and_then(|r| r.ok());
+            .and_then(|r| r.ok())
+            .flatten();
 
         let tiers = match pool_config.as_ref() {
             Some(cfg) => &cfg.time_based_tiers,
@@ -669,6 +698,8 @@ impl HeatCore {
         if Storage::get_reward_manager(&env).is_some() && cache.max_winners == 0 {
             return Err(HuntErrorCode::NoRewardsConfigured);
         }
+
+        let mut hunt = Storage::get_hunt(&env, hunt_id).ok_or(HuntErrorCode::HuntNotFound)?;
 
         // Check rewards are configured if reward manager is set
         if Storage::get_reward_manager(&env).is_some() && hunt.reward_config.max_winners == 0 {
@@ -747,7 +778,6 @@ impl HeatCore {
 
         Ok(())
     }
-    Storage::set_admin(&env, &admin);
 
     pub fn deactivate_hunt(env: Env, hunt_id: u64, caller: Address) -> Result<(), HuntErrorCode> {
         // Fast validation using instance cache
@@ -901,7 +931,11 @@ impl HeatCore {
 
     /// Blacklists a creator address, preventing them from creating new hunts.
     /// Caller must be the admin.
-    pub fn blacklist_creator(env: Env, admin: Address, creator: Address) -> Result<(), HuntErrorCode> {
+    pub fn blacklist_creator(
+        env: Env,
+        admin: Address,
+        creator: Address,
+    ) -> Result<(), HuntErrorCode> {
         admin.require_auth();
         let stored_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
         if admin != stored_admin {
@@ -917,7 +951,11 @@ impl HeatCore {
 
     /// Removes a creator from the blacklist, restoring their ability to create hunts.
     /// Caller must be the admin.
-    pub fn remove_from_blacklist(env: Env, admin: Address, creator: Address) -> Result<(), HuntErrorCode> {
+    pub fn remove_from_blacklist(
+        env: Env,
+        admin: Address,
+        creator: Address,
+    ) -> Result<(), HuntErrorCode> {
         admin.require_auth();
         let stored_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
         if admin != stored_admin {
@@ -925,7 +963,10 @@ impl HeatCore {
         }
         Storage::remove_from_blacklist(&env, &creator);
         env.events().publish(
-            (Symbol::new(&env, "CreatorRemovedFromBlacklist"), creator.clone()),
+            (
+                Symbol::new(&env, "CreatorRemovedFromBlacklist"),
+                creator.clone(),
+            ),
             CreatorRemovedFromBlacklistEvent { creator, admin },
         );
         Ok(())
@@ -964,16 +1005,16 @@ impl HeatCore {
     /// * `InsufficientRewardPool` - All reward slots taken
     /// * `RewardDistributionFailed` - Cross-contract call failed
     pub fn complete_hunt(env: Env, hunt_id: u64, player: Address) -> Result<(), HuntErrorCode> {
-    player.require_auth();
-    
-    if Storage::is_pause_rewards(&env) {
-        return Err(HuntErrorCode::RewardsPaused);
-    }
+        player.require_auth();
 
-    let mut hunt = Storage::get_hunt_or_error(&env, hunt_id).map_err(HuntErrorCode::from)?;
+        if Storage::is_pause_rewards(&env) {
+            return Err(HuntErrorCode::RewardsPaused);
+        }
 
-    let mut progress = Storage::get_player_progress_or_error(&env, hunt_id, &player)
-        .map_err(HuntErrorCode::from)?;
+        let mut hunt = Storage::get_hunt_or_error(&env, hunt_id).map_err(HuntErrorCode::from)?;
+
+        let mut progress = Storage::get_player_progress_or_error(&env, hunt_id, &player)
+            .map_err(HuntErrorCode::from)?;
 
         // Verify the player has completed all required clues
         if !progress.is_completed {
@@ -983,15 +1024,6 @@ impl HeatCore {
         // Prevent double-claiming
         if progress.reward_claimed {
             return Err(HuntErrorCode::RewardAlreadyClaimed);
-        }
-
-        // Example migration logic - extend this for future schema changes
-        let mut steps = 0u32;
-
-        if current < 2 && target_version >= 2 {
-            // Example: Migrate old player progress structure
-            Self::migrate_v1_to_v2(&env, dry_run)?;
-            steps += 1;
         }
 
         // Resolve the XLM reward amount
@@ -1057,6 +1089,8 @@ impl HeatCore {
             // Only call RewardManager when there is at least one reward type
             if rm_reward_config.is_valid() {
                 let mut args: Vec<Val> = Vec::new(&env);
+                // Pass this contract's address as the authorized caller.
+                args.push_back(env.current_contract_address().into_val(&env));
                 args.push_back(hunt_id.into_val(&env));
                 args.push_back(player.clone().into_val(&env));
                 args.push_back(rm_reward_config.into_val(&env));
@@ -1174,7 +1208,8 @@ impl HeatCore {
         let Some(clue) = Storage::get_clue(&env, hunt_id, clue_id) else {
             return false;
         };
-        let Ok(submitted_hash) = Self::normalize_and_hash_answer(&env, hunt_id, clue_id, &answer) else {
+        let Ok(submitted_hash) = Self::normalize_and_hash_answer(&env, hunt_id, clue_id, &answer)
+        else {
             return false;
         };
 
@@ -1229,7 +1264,8 @@ impl HeatCore {
         let decrease_bps = decrease_steps * 5000; // 5000 bps = 0.5x per step
         let multiplier_bps = core::cmp::max(
             10000, // Minimum 1x
-            hunt.start_multiplier_bps.saturating_sub(decrease_bps as u32),
+            hunt.start_multiplier_bps
+                .saturating_sub(decrease_bps as u32),
         );
         let base_points = clue.points.saturating_mul(clue.difficulty);
         (base_points as u64 * multiplier_bps as u64 / 10000) as u32
@@ -1246,7 +1282,7 @@ impl HeatCore {
     ) -> Result<(), HuntErrorCode> {
         // Require player authorization
         player.require_auth();
-        
+
         if Storage::is_pause_answers(&env) {
             return Err(HuntErrorCode::AnswersPaused);
         }
@@ -1480,7 +1516,11 @@ impl HeatCore {
             }
         }
 
-        if clue.answer_hashes.first_index_of(answer_hash.clone()).is_none() {
+        if clue
+            .answer_hashes
+            .first_index_of(answer_hash.clone())
+            .is_none()
+        {
             if hunt.max_submissions_per_minute > 0 {
                 progress.recent_submissions.push_back(current_time);
                 Storage::save_player_progress(&env, &progress);
@@ -1625,16 +1665,17 @@ impl HeatCore {
         hunt_id: u64,
         progress: &PlayerProgress,
     ) -> bool {
-        // Get all clues for the hunt
-        let clue_count = Storage::get_clue_counter(env, hunt_id);
-        let all_clues = Storage::list_clues_for_hunt(env, hunt_id, 0, clue_count);
+        let required_clues = match Storage::get_hunt(env, hunt_id) {
+            Some(h) => h.required_clues,
+            None => return false,
+        };
 
-        if hunt.required_clues == 0 {
+        if required_clues == 0 {
             return true;
         }
 
         // Quick early exit: player hasn't completed enough clues total
-        if progress.completed_clues.len() < hunt.required_clues as u32 {
+        if progress.completed_clues.len() < required_clues {
             return false;
         }
 
@@ -1886,9 +1927,12 @@ impl HeatCore {
         for i in 0..players.len() {
             let p = players.get(i).unwrap();
             if p.is_completed {
-                completed_count = completed_count.checked_add(1).ok_or(HuntErrorCode::ScoreOverflow)?;
+                completed_count = completed_count
+                    .checked_add(1)
+                    .ok_or(HuntErrorCode::ScoreOverflow)?;
             }
-            total_score_sum = total_score_sum.checked_add(p.total_score as u64)
+            total_score_sum = total_score_sum
+                .checked_add(p.total_score as u64)
                 .ok_or(HuntErrorCode::ScoreOverflow)?;
         }
         let completion_rate_percent = if total_players > 0 {
@@ -1915,277 +1959,265 @@ impl HeatCore {
         })
     }
 
-// -----------------------------------------------------------------------------
-// View-Only Access Management
-// -----------------------------------------------------------------------------
+    // -----------------------------------------------------------------------------
+    // View-Only Access Management
+    // -----------------------------------------------------------------------------
 
-pub fn add_view_only_access(
-    env: Env,
-    hunt_id: u64,
-    creator: Address,
-    viewer: Address,
-) -> Result<(), HuntErrorCode> {
-    creator.require_auth();
+    pub fn add_view_only_access(
+        env: Env,
+        hunt_id: u64,
+        creator: Address,
+        viewer: Address,
+    ) -> Result<(), HuntErrorCode> {
+        creator.require_auth();
 
-    let hunt = Storage::get_hunt(&env, hunt_id)
-        .ok_or(HuntErrorCode::HuntNotFound)?;
+        let hunt = Storage::get_hunt(&env, hunt_id).ok_or(HuntErrorCode::HuntNotFound)?;
 
-    if hunt.creator != creator {
-        return Err(HuntErrorCode::Unauthorized);
+        if hunt.creator != creator {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::add_view_only(&env, hunt_id, &viewer);
+        Ok(())
     }
 
-    Storage::add_view_only(&env, hunt_id, &viewer);
-    Ok(())
-}
+    pub fn remove_view_only_access(
+        env: Env,
+        hunt_id: u64,
+        creator: Address,
+        viewer: Address,
+    ) -> Result<(), HuntErrorCode> {
+        creator.require_auth();
 
-pub fn remove_view_only_access(
-    env: Env,
-    hunt_id: u64,
-    creator: Address,
-    viewer: Address,
-) -> Result<(), HuntErrorCode> {
-    creator.require_auth();
+        let hunt = Storage::get_hunt(&env, hunt_id).ok_or(HuntErrorCode::HuntNotFound)?;
 
-    let hunt = Storage::get_hunt(&env, hunt_id)
-        .ok_or(HuntErrorCode::HuntNotFound)?;
+        if hunt.creator != creator {
+            return Err(HuntErrorCode::Unauthorized);
+        }
 
-    if hunt.creator != creator {
-        return Err(HuntErrorCode::Unauthorized);
+        Storage::remove_view_only(&env, hunt_id, &viewer);
+        Ok(())
     }
 
-    Storage::remove_view_only(&env, hunt_id, &viewer);
-    Ok(())
-}
-
-pub fn is_view_only(env: Env, hunt_id: u64, address: Address) -> bool {
-    Storage::is_view_only(&env, hunt_id, &address)
-}
-
-pub fn get_view_only_list(env: Env, hunt_id: u64) -> Vec<Address> {
-    Storage::get_view_only_list(&env, hunt_id)
-}
-
-
-
-/// Step one of a two-step admin key rotation.
-///
-/// The current admin proposes a new admin. The change is NOT applied until the
-/// proposed address calls `accept_admin`, which prevents accidental lockout: a
-/// typo in `propose_new_admin` can simply be overwritten or ignored, and the
-/// current admin never loses access until the new admin actively accepts.
-pub fn propose_new_admin(
-    env: Env,
-    admin: Address,
-    new_admin: Address,
-) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-
-    let current_admin =
-        Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if current_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    pub fn is_view_only(env: Env, hunt_id: u64, address: Address) -> bool {
+        Storage::is_view_only(&env, hunt_id, &address)
     }
 
-    // A pending rotation can be overwritten by the current admin at any time.
-    Storage::set_pending_admin(&env, &new_admin);
-
-    env.events().publish(
-        (Symbol::new(&env, "ADMIN"), Symbol::new(&env, "ADM_PROP")),
-        (admin, new_admin),
-    );
-
-    Ok(())
-}
-
-/// Step two of a two-step admin key rotation.
-///
-/// The proposed new admin accepts the role, completing the rotation. Only the
-/// address stored by `propose_new_admin` may accept, so a wrong proposal cannot
-/// silently take over the contract.
-pub fn accept_admin(env: Env, new_admin: Address) -> Result<(), HuntErrorCode> {
-    new_admin.require_auth();
-
-    let pending = Storage::get_pending_admin(&env).ok_or(HuntErrorCode::NoPendingAdmin)?;
-    if pending != new_admin {
-        return Err(HuntErrorCode::PendingAdminMismatch);
+    pub fn get_view_only_list(env: Env, hunt_id: u64) -> Vec<Address> {
+        Storage::get_view_only_list(&env, hunt_id)
     }
 
-    let old_admin = Storage::get_admin(&env);
-    Storage::set_admin(&env, &new_admin);
-    Storage::clear_pending_admin(&env);
+    /// Step one of a two-step admin key rotation.
+    ///
+    /// The current admin proposes a new admin. The change is NOT applied until the
+    /// proposed address calls `accept_admin`, which prevents accidental lockout: a
+    /// typo in `propose_new_admin` can simply be overwritten or ignored, and the
+    /// current admin never loses access until the new admin actively accepts.
+    pub fn propose_new_admin(
+        env: Env,
+        admin: Address,
+        new_admin: Address,
+    ) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
 
-    env.events().publish(
-        (Symbol::new(&env, "ADMIN"), Symbol::new(&env, "ADM_TRF")),
-        (old_admin, new_admin),
-    );
+        let current_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if current_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
 
-    Ok(())
-}
+        // A pending rotation can be overwritten by the current admin at any time.
+        Storage::set_pending_admin(&env, &new_admin);
 
-pub fn add_global_view_only(
-    env: Env,
-    admin: Address,
-    viewer: Address,
-) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
+        env.events().publish(
+            (Symbol::new(&env, "ADMIN"), Symbol::new(&env, "ADM_PROP")),
+            (admin, new_admin),
+        );
 
-    let configured_admin =
-        Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+        Ok(())
     }
 
-    Storage::add_global_view_only(&env, &viewer);
-    Ok(())
-}
+    /// Step two of a two-step admin key rotation.
+    ///
+    /// The proposed new admin accepts the role, completing the rotation. Only the
+    /// address stored by `propose_new_admin` may accept, so a wrong proposal cannot
+    /// silently take over the contract.
+    pub fn accept_admin(env: Env, new_admin: Address) -> Result<(), HuntErrorCode> {
+        new_admin.require_auth();
 
-pub fn remove_global_view_only(
-    env: Env,
-    admin: Address,
-    viewer: Address,
-) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
+        let pending = Storage::get_pending_admin(&env).ok_or(HuntErrorCode::NoPendingAdmin)?;
+        if pending != new_admin {
+            return Err(HuntErrorCode::PendingAdminMismatch);
+        }
 
-    let configured_admin =
-        Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        let old_admin = Storage::get_admin(&env);
+        Storage::set_admin(&env, &new_admin);
+        Storage::clear_pending_admin(&env);
 
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+        env.events().publish(
+            (Symbol::new(&env, "ADMIN"), Symbol::new(&env, "ADM_TRF")),
+            (old_admin, new_admin),
+        );
+
+        Ok(())
     }
 
-    Storage::remove_global_view_only(&env, &viewer);
-    Ok(())
-}
+    pub fn add_global_view_only(
+        env: Env,
+        admin: Address,
+        viewer: Address,
+    ) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
 
-pub fn is_global_view_only(env: Env, address: Address) -> bool {
-    Storage::is_global_view_only(&env, &address)
-}
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
 
-pub fn get_global_view_only_list(env: Env) -> Vec<Address> {
-    Storage::get_global_view_only_list(&env)
-}
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
 
-// Pause controls
-pub fn pause_registrations(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+        Storage::add_global_view_only(&env, &viewer);
+        Ok(())
     }
-    
-    Storage::set_pause_registrations(&env, true);
-    Ok(())
-}
 
-pub fn unpause_registrations(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    pub fn remove_global_view_only(
+        env: Env,
+        admin: Address,
+        viewer: Address,
+    ) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
+
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::remove_global_view_only(&env, &viewer);
+        Ok(())
     }
-    
-    Storage::set_pause_registrations(&env, false);
-    Ok(())
-}
 
-pub fn pause_answers(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    pub fn is_global_view_only(env: Env, address: Address) -> bool {
+        Storage::is_global_view_only(&env, &address)
     }
-    
-    Storage::set_pause_answers(&env, true);
-    Ok(())
-}
 
-pub fn unpause_answers(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    pub fn get_global_view_only_list(env: Env) -> Vec<Address> {
+        Storage::get_global_view_only_list(&env)
     }
-    
-    Storage::set_pause_answers(&env, false);
-    Ok(())
-}
 
-pub fn pause_rewards(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    // Pause controls
+    pub fn pause_registrations(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
+
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::set_pause_registrations(&env, true);
+        Ok(())
     }
-    
-    Storage::set_pause_rewards(&env, true);
-    Ok(())
-}
 
-pub fn unpause_rewards(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
-    admin.require_auth();
-    
-    let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
-    if configured_admin != admin {
-        return Err(HuntErrorCode::Unauthorized);
+    pub fn unpause_registrations(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
+
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::set_pause_registrations(&env, false);
+        Ok(())
     }
-    
-    Storage::set_pause_rewards(&env, false);
-    Ok(())
-}
 
-// Query pause state
-pub fn get_pause_state(env: Env) -> (bool, bool, bool) {
-    (
-        Storage::is_pause_registrations(&env),
-        Storage::is_pause_answers(&env),
-        Storage::is_pause_rewards(&env)
-    )
-}
+    pub fn pause_answers(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
 
-// -----------------------------------------------------------------------------
-// Schema Migration & Monitoring
-// -----------------------------------------------------------------------------
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
 
-pub fn get_schema_version(env: Env) -> u32 {
-    migration::HeatCoreMigration::get_schema_version(&env)
-}
+        Storage::set_pause_answers(&env, true);
+        Ok(())
+    }
 
-pub fn initialize_schema(env: Env, admin: Address) {
-    admin.require_auth();
-    migration::HeatCoreMigration::initialize_schema(&env, &admin);
-}
+    pub fn unpause_answers(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
 
-pub fn run_migration(
-    env: Env,
-    admin: Address,
-    target_version: u32,
-    dry_run: bool,
-) -> Result<migration::MigrationReport, heat_migration::UpgradeAuthError> {
-    admin.require_auth();
-    migration::HeatCoreMigration::run_migration(
-        &env,
-        &admin,
-        target_version,
-        dry_run,
-    )
-}
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
 
-pub fn rollback_migration(
-    env: Env,
-    admin: Address,
-) -> Result<migration::MigrationReport, heat_migration::UpgradeAuthError> {
-    migration::HeatCoreMigration::rollback_migration(&env, &admin)
-}
+        Storage::set_pause_answers(&env, false);
+        Ok(())
+    }
 
-pub fn get_health_dashboard(env: Env) -> monitoring::ContractHealth {
-    monitoring::Monitoring::health_dashboard(&env)
-}
+    pub fn pause_rewards(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
+
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::set_pause_rewards(&env, true);
+        Ok(())
+    }
+
+    pub fn unpause_rewards(env: Env, admin: Address) -> Result<(), HuntErrorCode> {
+        admin.require_auth();
+
+        let configured_admin = Storage::get_admin(&env).ok_or(HuntErrorCode::Unauthorized)?;
+        if configured_admin != admin {
+            return Err(HuntErrorCode::Unauthorized);
+        }
+
+        Storage::set_pause_rewards(&env, false);
+        Ok(())
+    }
+
+    // Query pause state
+    pub fn get_pause_state(env: Env) -> (bool, bool, bool) {
+        (
+            Storage::is_pause_registrations(&env),
+            Storage::is_pause_answers(&env),
+            Storage::is_pause_rewards(&env),
+        )
+    }
+
+    // -----------------------------------------------------------------------------
+    // Schema Migration & Monitoring
+    // -----------------------------------------------------------------------------
+
+    pub fn get_schema_version(env: Env) -> u32 {
+        migration::HeatCoreMigration::get_schema_version(&env)
+    }
+
+    pub fn initialize_schema(env: Env, admin: Address) {
+        admin.require_auth();
+        migration::HeatCoreMigration::initialize_schema(&env, &admin);
+    }
+
+    pub fn run_migration(
+        env: Env,
+        admin: Address,
+        target_version: u32,
+        dry_run: bool,
+    ) -> Result<migration::MigrationReport, heat_migration::UpgradeAuthError> {
+        admin.require_auth();
+        migration::HeatCoreMigration::run_migration(&env, &admin, target_version, dry_run)
+    }
+
+    pub fn rollback_migration(
+        env: Env,
+        admin: Address,
+    ) -> Result<migration::MigrationReport, heat_migration::UpgradeAuthError> {
+        migration::HeatCoreMigration::rollback_migration(&env, &admin)
+    }
+
+    pub fn get_health_dashboard(env: Env) -> monitoring::ContractHealth {
+        monitoring::Monitoring::health_dashboard(&env)
+    }
 
     fn sync_hunt_clue_counts(env: &Env, hunt_id: u64, hunt: &mut Hunt) {
         let clues = Storage::list_clues_for_hunt(env, hunt_id, 0, u32::MAX);
@@ -2218,11 +2250,6 @@ pub fn get_health_dashboard(env: Env) -> monitoring::ContractHealth {
     }
 }
 
-// -----------------------------------------------------------------------------
-// View-Only Access Management
-// -----------------------------------------------------------------------------
-
-pub fn add_view_only_access(
 mod admin;
 mod errors;
 mod migration;

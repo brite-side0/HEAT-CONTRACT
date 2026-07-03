@@ -62,8 +62,7 @@ fn testnet_full_hunt_lifecycle_simulation() {
         )
         .unwrap();
 
-        let progress =
-            HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
+        let progress = HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
         assert!(progress.is_completed);
 
         HeatCore::cancel_hunt(env.clone(), hunt_id, creator.clone()).unwrap();

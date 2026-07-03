@@ -1,25 +1,38 @@
-use soroban_sdk::{Address, Env, Symbol, Vec, symbol_short, String};
 use crate::storage::Storage;
 use crate::types::HuntStatus;
 use common::audit::*;
 use common::audit_emitter::emit_audit_event;
+use soroban_sdk::{symbol_short, Address, Env, String, Symbol, Vec};
 
 pub const CONTRACT_NAME: Symbol = symbol_short!("HEAT");
 
 /// Toggle contract pause state
 pub fn toggle_pause(env: &Env, admin: &Address) {
     admin.require_auth();
-    assert!(Storage::is_admin(env, admin), "Unauthorized: caller is not admin");
+    assert!(
+        Storage::is_admin(env, admin),
+        "Unauthorized: caller is not admin"
+    );
 
     let current = Storage::is_paused(env);
     let new_state = !current;
     Storage::set_paused(env, new_state);
 
-    let action = if new_state { ACTION_PAUSE } else { ACTION_UNPAUSE };
-    
+    let action = if new_state {
+        ACTION_PAUSE
+    } else {
+        ACTION_UNPAUSE
+    };
+
     let mut details = Vec::new(env);
-    details.push_back((symbol_short!("prev"), String::from_str(env, if current { "unpaused" } else { "paused" })));
-    details.push_back((symbol_short!("new"), String::from_str(env, if new_state { "paused" } else { "unpaused" })));
+    details.push_back((
+        symbol_short!("prev"),
+        String::from_str(env, if current { "unpaused" } else { "paused" }),
+    ));
+    details.push_back((
+        symbol_short!("new"),
+        String::from_str(env, if new_state { "paused" } else { "unpaused" }),
+    ));
 
     emit_audit_event(env, admin, action, CONTRACT_NAME, details);
 }
@@ -36,7 +49,13 @@ pub fn transfer_admin(env: &Env, current_admin: &Address, new_admin: &Address) {
     details.push_back((symbol_short!("old_admin"), old_admin.unwrap().to_string()));
     details.push_back((symbol_short!("new_admin"), new_admin.to_string()));
 
-    emit_audit_event(env, current_admin, ACTION_ADMIN_TRANSFERRED, CONTRACT_NAME, details);
+    emit_audit_event(
+        env,
+        current_admin,
+        ACTION_ADMIN_TRANSFERRED,
+        CONTRACT_NAME,
+        details,
+    );
 }
 
 /// Add address to blacklist

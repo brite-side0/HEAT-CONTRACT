@@ -17,20 +17,28 @@ impl SemVer {
     }
 }
 
-/// Semantic version (major.minor.patch). Compatible if major matches and self >= required.
+/// Compact, frequently-read subset of a `Hunt`, cached in instance storage so
+/// hot-path validation avoids loading the full record (title/description strings).
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SemVer {
-    pub major: u32,
-    pub minor: u32,
-    pub patch: u32,
+pub struct HuntCache {
+    pub creator: Address,
+    pub status: HuntStatus,
+    pub total_clues: u32,
+    pub required_clues: u32,
+    pub max_winners: u32,
 }
 
-impl SemVer {
-    pub fn is_compatible_with(&self, required: &SemVer) -> bool {
-        self.major == required.major
-            && (self.minor > required.minor
-                || (self.minor == required.minor && self.patch >= required.patch))
+impl HuntCache {
+    /// Builds a cache entry from the full `Hunt` record.
+    pub fn from_hunt(hunt: &Hunt) -> HuntCache {
+        HuntCache {
+            creator: hunt.creator.clone(),
+            status: hunt.status.clone(),
+            total_clues: hunt.total_clues,
+            required_clues: hunt.required_clues,
+            max_winners: hunt.reward_config.max_winners,
+        }
     }
 }
 
@@ -131,7 +139,6 @@ pub struct Location {
     pub longitude: i64, // Degrees * 1_000_000
     pub radius: u32,
 }
-
 
 /// Internal storage representation of player progress.
 /// Does not store `player` or `hunt_id` — those are already the storage key.
@@ -235,15 +242,21 @@ impl PlayerProgress {
         false
     }
 
-    pub fn complete_clue(&mut self, _env: &Env, clue_id: u32, points: u32) -> Result<(), crate::errors::HuntErrorCode> {
+    pub fn complete_clue(
+        &mut self,
+        _env: &Env,
+        clue_id: u32,
+        points: u32,
+    ) -> Result<(), crate::errors::HuntErrorCode> {
         if !self.has_completed_clue(clue_id) {
             self.completed_clues.push_back(clue_id);
-            self.total_score = self.total_score.checked_add(points)
+            self.total_score = self
+                .total_score
+                .checked_add(points)
                 .ok_or(crate::errors::HuntErrorCode::ScoreOverflow)?;
         }
         Ok(())
     }
-
 }
 
 impl Hunt {

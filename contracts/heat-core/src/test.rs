@@ -128,8 +128,14 @@ mod test {
             (HuntErrorCode::InvalidAnswer, "InvalidAnswer"),
             (HuntErrorCode::HuntNotActive, "HuntNotActive"),
             (HuntErrorCode::Unauthorized, "Unauthorized"),
-            (HuntErrorCode::InsufficientRewardPool, "InsufficientRewardPool"),
-            (HuntErrorCode::DuplicateRegistration, "DuplicateRegistration"),
+            (
+                HuntErrorCode::InsufficientRewardPool,
+                "InsufficientRewardPool",
+            ),
+            (
+                HuntErrorCode::DuplicateRegistration,
+                "DuplicateRegistration",
+            ),
             (HuntErrorCode::InvalidTitle, "InvalidTitle"),
             (HuntErrorCode::InvalidDescription, "InvalidDescription"),
             (HuntErrorCode::InvalidAddress, "InvalidAddress"),
@@ -139,7 +145,10 @@ mod test {
             (HuntErrorCode::NoCluesAdded, "NoCluesAdded"),
             (HuntErrorCode::HuntNotCompleted, "HuntNotCompleted"),
             (HuntErrorCode::RewardAlreadyClaimed, "RewardAlreadyClaimed"),
-            (HuntErrorCode::RewardDistributionFailed, "RewardDistributionFailed"),
+            (
+                HuntErrorCode::RewardDistributionFailed,
+                "RewardDistributionFailed",
+            ),
             (HuntErrorCode::NoRewardsConfigured, "NoRewardsConfigured"),
             (HuntErrorCode::DuplicateSubmission, "DuplicateSubmission"),
             (HuntErrorCode::SubmissionExpired, "SubmissionExpired"),
@@ -154,7 +163,10 @@ mod test {
             (HuntErrorCode::NoPendingAdmin, "NoPendingAdmin"),
             (HuntErrorCode::PendingAdminMismatch, "PendingAdminMismatch"),
             (HuntErrorCode::InvalidRarity, "InvalidRarity"),
-            (HuntErrorCode::InvalidTimeBonusConfig, "InvalidTimeBonusConfig"),
+            (
+                HuntErrorCode::InvalidTimeBonusConfig,
+                "InvalidTimeBonusConfig",
+            ),
             (HuntErrorCode::AddressBlacklisted, "AddressBlacklisted"),
             (HuntErrorCode::ContractPaused, "ContractPaused"),
         ];
@@ -245,7 +257,13 @@ mod test {
         assert!(res1.is_ok());
 
         // Compute precomputed hash (uses same normalization helper) and submit for player2
-        let pre_hash = HeatCore::normalize_and_hash_answer(&env, hunt_id, clue_id, &String::from_str(&env, "Paris")).unwrap();
+        let pre_hash = HeatCore::normalize_and_hash_answer(
+            &env,
+            hunt_id,
+            clue_id,
+            &String::from_str(&env, "Paris"),
+        )
+        .unwrap();
         let res2 = env.as_contract(&contract_id, || {
             HeatCore::submit_answer_with_hash(
                 env.clone(),
@@ -290,7 +308,16 @@ mod test {
         let answer = String::from_str(&env, "4");
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None).unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -312,8 +339,7 @@ mod test {
         // Player1 completes
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            submit_answer(env, hunt_id, 1, player1.clone(), answer.clone(), 1)
-            .unwrap();
+            submit_answer(env, hunt_id, 1, player1.clone(), answer.clone(), 1).unwrap();
         });
         let board1 = as_core_contract(&env, &contract_id, |env| {
             HeatCore::get_hunt_leaderboard(env.clone(), hunt_id, 10).unwrap()
@@ -326,8 +352,7 @@ mod test {
         // Player2 completes
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            submit_answer(env, hunt_id, 1, player2.clone(), answer.clone(), 2)
-            .unwrap();
+            submit_answer(env, hunt_id, 1, player2.clone(), answer.clone(), 2).unwrap();
         });
         let board2 = as_core_contract(&env, &contract_id, |env| {
             HeatCore::get_hunt_leaderboard(env.clone(), hunt_id, 10).unwrap()
@@ -391,8 +416,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -442,7 +475,10 @@ mod test {
             let (topics, event) =
                 find_event::<HuntCreatedEvent>(env, "HuntCreated").expect("missing HuntCreated");
             assert_eq!(topics.len(), 2);
-            assert_eq!(topics.get(0).unwrap(), Symbol::new(env, "HuntCreated").into_val(env));
+            assert_eq!(
+                topics.get(0).unwrap(),
+                Symbol::new(env, "HuntCreated").into_val(env)
+            );
             assert_eq!(topics.get(1).unwrap(), hunt_id.into_val(env));
             assert_eq!(event.hunt_id, hunt_id);
             assert_eq!(event.creator, creator);
@@ -489,7 +525,10 @@ mod test {
             let (topics, event) =
                 find_event::<ClueAddedEvent>(env, "ClueAdded").expect("missing ClueAdded");
             assert_eq!(topics.len(), 3);
-            assert_eq!(topics.get(0).unwrap(), Symbol::new(env, "ClueAdded").into_val(env));
+            assert_eq!(
+                topics.get(0).unwrap(),
+                Symbol::new(env, "ClueAdded").into_val(env)
+            );
             assert_eq!(topics.get(1).unwrap(), hunt_id.into_val(env));
             assert_eq!(topics.get(2).unwrap(), clue_id.into_val(env));
             assert_eq!(event.hunt_id, hunt_id);
@@ -580,8 +619,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -607,14 +654,7 @@ mod test {
             .unwrap();
 
             assert_eq!(
-                Storage::get_processed_submission_expiry(
-                    env,
-                    hunt_id,
-                    1,
-                    &player,
-                    7,
-                    submitted_at,
-                ),
+                Storage::get_processed_submission_expiry(env, hunt_id, 1, &player, 7, submitted_at,),
                 Some(submitted_at + ANSWER_SUBMISSION_WINDOW_SECS)
             );
 
@@ -632,14 +672,7 @@ mod test {
             .unwrap();
 
             assert_eq!(
-                Storage::get_processed_submission_expiry(
-                    env,
-                    hunt_id,
-                    1,
-                    &player,
-                    7,
-                    submitted_at,
-                ),
+                Storage::get_processed_submission_expiry(env, hunt_id, 1, &player, 7, submitted_at,),
                 None
             );
         });
@@ -758,7 +791,9 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
@@ -879,7 +914,6 @@ mod test {
         assert_eq!(result_past, Err(HuntErrorCode::InvalidEndTime));
     }
 
-
     #[test]
     fn test_create_hunt_empty_title() {
         let env = Env::default();
@@ -889,7 +923,16 @@ mod test {
         let description = String::from_str(&env, "Valid description");
 
         let result = with_core_contract(&env, |env, _cid| {
-            HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
+            HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
         });
 
         assert_eq!(result, Err(HuntErrorCode::InvalidTitle));
@@ -905,7 +948,16 @@ mod test {
         let description = String::from_str(&env, "Valid description");
 
         let result = with_core_contract(&env, |env, _cid| {
-            HeatCore::create_hunt(env.clone(), creator, long_title, description, None, None, 0, None)
+            HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                long_title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
         });
 
         assert_eq!(result, Err(HuntErrorCode::InvalidTitle));
@@ -921,7 +973,16 @@ mod test {
         let description = String::from_str(&env, "Valid description");
 
         let result = with_core_contract(&env, |env, _cid| {
-            HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
+            HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
         });
 
         assert!(result.is_ok());
@@ -937,7 +998,16 @@ mod test {
         let long_description = String::from_str(&env, &"a".repeat(2001));
 
         let result = with_core_contract(&env, |env, _cid| {
-            HeatCore::create_hunt(env.clone(), creator, title, long_description, None, None, 0, None)
+            HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                long_description,
+                None,
+                None,
+                0,
+                None,
+            )
         });
 
         assert_eq!(result, Err(HuntErrorCode::InvalidDescription));
@@ -953,7 +1023,16 @@ mod test {
         let description = String::from_str(&env, &"a".repeat(2000));
 
         let result = with_core_contract(&env, |env, _cid| {
-            HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
+            HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
         });
 
         assert!(result.is_ok());
@@ -1157,9 +1236,17 @@ mod test {
         let description = String::from_str(&env, "Description");
 
         let hunt = with_core_contract(&env, |env, _cid| {
-            let hunt_id =
-                HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                    .unwrap();
+            let hunt_id = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             Storage::get_hunt(env, hunt_id).unwrap()
         });
         let reward_config = hunt.reward_config;
@@ -1181,9 +1268,17 @@ mod test {
         let description = String::from_str(&env, "Description");
 
         let (hunt, current_time) = with_core_contract(&env, |env, _cid| {
-            let hunt_id =
-                HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                    .unwrap();
+            let hunt_id = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             (
                 Storage::get_hunt(env, hunt_id).unwrap(),
                 env.ledger().timestamp(),
@@ -1230,7 +1325,8 @@ mod test {
         let mut template_hunt = as_core_contract(&env, &contract_id, |env| {
             Storage::get_hunt(env, template_hunt_id).unwrap()
         });
-        template_hunt.reward_config = crate::types::HuntRewardConfig::new(&env, 0, false, None, 1, 0, 0);
+        template_hunt.reward_config =
+            crate::types::HuntRewardConfig::new(&env, 0, false, None, 1, 0, 0);
         as_core_contract(&env, &contract_id, |env| {
             Storage::save_hunt(env, &template_hunt);
         });
@@ -1255,14 +1351,8 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::submit_answer(
-                env.clone(),
-                template_hunt_id,
-                1,
-                player.clone(),
-                a1.clone(),
-            )
-            .unwrap();
+            HeatCore::submit_answer(env.clone(), template_hunt_id, 1, player.clone(), a1.clone())
+                .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -1272,8 +1362,9 @@ mod test {
         let template_hunt = as_core_contract(&env, &contract_id, |env| {
             Storage::get_hunt(env, template_hunt_id).unwrap()
         });
-        let template_clues =
-            as_core_contract(&env, &contract_id, |env| Storage::list_clues_for_hunt(env, template_hunt_id, 0, 100));
+        let template_clues = as_core_contract(&env, &contract_id, |env| {
+            Storage::list_clues_for_hunt(env, template_hunt_id, 0, 100)
+        });
 
         let cloned_hunt_id = as_core_contract(&env, &contract_id, |env| {
             HeatCore::create_hunt_from_template(
@@ -1288,10 +1379,12 @@ mod test {
             .unwrap()
         });
 
-        let cloned_hunt =
-            as_core_contract(&env, &contract_id, |env| Storage::get_hunt(env, cloned_hunt_id).unwrap());
-        let cloned_clues =
-            as_core_contract(&env, &contract_id, |env| Storage::list_clues_for_hunt(env, cloned_hunt_id, 0, 100));
+        let cloned_hunt = as_core_contract(&env, &contract_id, |env| {
+            Storage::get_hunt(env, cloned_hunt_id).unwrap()
+        });
+        let cloned_clues = as_core_contract(&env, &contract_id, |env| {
+            Storage::list_clues_for_hunt(env, cloned_hunt_id, 0, 100)
+        });
 
         assert_eq!(template_hunt.status, HuntStatus::Completed);
         assert_eq!(cloned_hunt.status, HuntStatus::Draft);
@@ -1319,15 +1412,8 @@ mod test {
         let a = String::from_str(&env, "answer");
 
         let template_hunt_id = as_core_contract(&env, &contract_id, |env| {
-            HeatCore::create_hunt(
-                env.clone(),
-                creator.clone(),
-                title,
-                description,
-                None,
-                None,
-            )
-            .unwrap()
+            HeatCore::create_hunt(env.clone(), creator.clone(), title, description, None, None)
+                .unwrap()
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -1409,9 +1495,17 @@ mod test {
         let answer = String::from_str(&env, "four");
 
         with_core_contract(&env, |env, _cid| {
-            let hunt_id =
-                HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                    .unwrap();
+            let hunt_id = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             let _ = HeatCore::add_clue(env.clone(), hunt_id, question, answer, 10, true, 1);
         });
     }
@@ -1430,8 +1524,17 @@ mod test {
         let a = String::from_str(&env, "a");
 
         let (id1, id2, id3) = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             let id1 = HeatCore::add_clue(env.clone(), hid, q1, a.clone(), 1, false, 1).unwrap();
             let id2 = HeatCore::add_clue(env.clone(), hid, q2, a.clone(), 1, false, 1).unwrap();
             let id3 = HeatCore::add_clue(env.clone(), hid, q3, a, 1, false, 1).unwrap();
@@ -1467,8 +1570,8 @@ mod test {
                 None,
             )
             .unwrap();
-            let cid =
-                HeatCore::add_clue(env.clone(), hid, question.clone(), answer1, 5, false, 1).unwrap();
+            let cid = HeatCore::add_clue(env.clone(), hid, question.clone(), answer1, 5, false, 1)
+                .unwrap();
             let c = Storage::get_clue(env, hid, cid).unwrap();
             let h1 = c.answer_hashes.get(0).unwrap();
             let hid2 = HeatCore::create_hunt(
@@ -1508,15 +1611,9 @@ mod test {
         let answer2 = String::from_str(&env, "answer");
 
         let (hash1, hash2) = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(
-                env.clone(),
-                creator,
-                title,
-                description.clone(),
-                None,
-                None,
-            )
-            .unwrap();
+            let hid =
+                HeatCore::create_hunt(env.clone(), creator, title, description.clone(), None, None)
+                    .unwrap();
             let cid = HeatCore::add_clue(env.clone(), hid, question.clone(), answer1, 5, false, 1)
                 .unwrap();
             let c = Storage::get_clue(env, hid, cid).unwrap();
@@ -1530,7 +1627,8 @@ mod test {
                 None,
             )
             .unwrap();
-            let _cid2 = HeatCore::add_clue(env.clone(), hid2, question, answer2, 5, false, 1).unwrap();
+            let _cid2 =
+                HeatCore::add_clue(env.clone(), hid2, question, answer2, 5, false, 1).unwrap();
             let c2 = Storage::get_clue(env, hid2, _cid2).unwrap();
             let h2 = c2.answer_hashes.get(0).unwrap();
             (h1, h2)
@@ -1555,17 +1653,11 @@ mod test {
         let answer2 = String::from_str(&env, "café");
 
         let (hash1, hash2) = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(
-                env.clone(),
-                creator,
-                title,
-                description.clone(),
-                None,
-                None,
-            )
-            .unwrap();
-            let cid =
-                HeatCore::add_clue(env.clone(), hid, question.clone(), answer1, 5, false, 1).unwrap();
+            let hid =
+                HeatCore::create_hunt(env.clone(), creator, title, description.clone(), None, None)
+                    .unwrap();
+            let cid = HeatCore::add_clue(env.clone(), hid, question.clone(), answer1, 5, false, 1)
+                .unwrap();
             let c = Storage::get_clue(env, hid, cid).unwrap();
             let h1 = c.answer_hashes.get(0).unwrap();
             let hid2 = HeatCore::create_hunt(
@@ -1602,8 +1694,17 @@ mod test {
         let answer = String::from_str(&env, "secret");
 
         let info = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             let _ = HeatCore::add_clue(env.clone(), hid, question.clone(), answer, 7, true, 1);
             HeatCore::get_clue(env.clone(), hid, 1).unwrap()
         });
@@ -1634,8 +1735,17 @@ mod test {
         let description = String::from_str(&env, "Desc");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::get_clue(env.clone(), hid, 999).unwrap_err()
         });
 
@@ -1652,8 +1762,15 @@ mod test {
         let description = String::from_str(&env, "Desc");
 
         let list = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator.clone(), title.clone(), description.clone(), None, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator.clone(),
+                title.clone(),
+                description.clone(),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::list_clues(env.clone(), hid, 0, 10)
         });
 
@@ -1674,8 +1791,17 @@ mod test {
         let a = String::from_str(&env, "a");
 
         let list = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hid, q1, a.clone(), 1, false, 1).unwrap();
             HeatCore::add_clue(env.clone(), hid, q2, a, 2, true, 1).unwrap();
             HeatCore::list_clues(env.clone(), hid, 0, 10)
@@ -1722,7 +1848,7 @@ mod test {
         assert_eq!(list1.len(), 2);
         assert_eq!(list2.len(), 1);
         assert_eq!(list_all.len(), 3);
-        
+
         assert_eq!(list1.get(0).unwrap().clue_id, 1);
         assert_eq!(list1.get(1).unwrap().clue_id, 2);
         assert_eq!(list2.get(0).unwrap().clue_id, 3);
@@ -1755,8 +1881,17 @@ mod test {
         let answer = String::from_str(&env, "a");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hid, empty, answer, 1, false, 1).unwrap_err()
         });
 
@@ -1775,8 +1910,17 @@ mod test {
         let empty = String::from_str(&env, "");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hid, question, empty, 1, false, 1).unwrap_err()
         });
 
@@ -1795,8 +1939,17 @@ mod test {
         let ws = String::from_str(&env, "   \t  ");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hid, question, ws, 1, false, 1).unwrap_err()
         });
 
@@ -1816,11 +1969,28 @@ mod test {
 
         const MAX_CLUES: u32 = 100;
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             for _ in 0..MAX_CLUES {
-                HeatCore::add_clue(env.clone(), hid, question.clone(), answer.clone(), 1, false, 1)
-                    .unwrap();
+                HeatCore::add_clue(
+                    env.clone(),
+                    hid,
+                    question.clone(),
+                    answer.clone(),
+                    1,
+                    false,
+                    1,
+                )
+                .unwrap();
             }
             HeatCore::add_clue(env.clone(), hid, question, answer, 1, false, 1).unwrap_err()
         });
@@ -1872,19 +2042,21 @@ mod test {
         let answer = String::from_str(&env, "a");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(
-                env.clone(),
-                creator.clone(),
-                title,
-                description,
-                None,
-                None,
-            )
-            .unwrap();
+            let hid =
+                HeatCore::create_hunt(env.clone(), creator.clone(), title, description, None, None)
+                    .unwrap();
 
             // Add a required clue to allow activation
-            HeatCore::add_clue(env.clone(), hid, question.clone(), answer.clone(), 1, true, 1)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hid,
+                question.clone(),
+                answer.clone(),
+                1,
+                true,
+                1,
+            )
+            .unwrap();
 
             // Activate the hunt
             HeatCore::activate_hunt(env.clone(), hid, creator.clone()).unwrap();
@@ -1908,8 +2080,17 @@ mod test {
         let answer = String::from_str(&env, "a");
 
         let err = with_core_contract(&env, |env, _cid| {
-            let hid = HeatCore::create_hunt(env.clone(), creator, title, description, None, None, 0, None)
-                .unwrap();
+            let hid = HeatCore::create_hunt(
+                env.clone(),
+                creator,
+                title,
+                description,
+                None,
+                None,
+                0,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hid, long_q, answer, 1, false, 1).unwrap_err()
         });
 
@@ -1944,7 +2125,9 @@ mod test {
                 String::from_str(env, "Capital of USA?"),
                 String::from_str(env, "Washington"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap()
         });
         env.mock_all_auths();
@@ -1989,7 +2172,9 @@ mod test {
                 String::from_str(env, "Capital of USA?"),
                 String::from_str(env, "Washington"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap()
         });
         env.mock_all_auths();
@@ -2115,7 +2300,9 @@ mod test {
                 String::from_str(env, "Q"),
                 String::from_str(env, "a"),
                 1,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap()
         });
         env.mock_all_auths();
@@ -2158,7 +2345,9 @@ mod test {
                 String::from_str(env, "Q"),
                 String::from_str(env, "original"),
                 5,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap()
         });
         let original_hash = as_core_contract(&env, &contract_id, |env| {
@@ -2169,7 +2358,10 @@ mod test {
         as_core_contract(&env, &contract_id, |env| {
             let aliases = Vec::from_array(
                 env,
-                [String::from_str(env, "alias1"), String::from_str(env, "alias2")],
+                [
+                    String::from_str(env, "alias1"),
+                    String::from_str(env, "alias2"),
+                ],
             );
             HeatCore::add_clue_aliases(env.clone(), hid, cid, aliases).unwrap();
             let clue_after = Storage::get_clue(env, hid, cid).unwrap();
@@ -2204,13 +2396,17 @@ mod test {
                 String::from_str(env, "Q"),
                 String::from_str(env, "a"),
                 1,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap()
         });
         env.mock_all_auths();
         let err = as_core_contract(&env, &contract_id, |env| {
-            let aliases =
-                Vec::from_array(env, [String::from_str(env, ""), String::from_str(env, "valid")]);
+            let aliases = Vec::from_array(
+                env,
+                [String::from_str(env, ""), String::from_str(env, "valid")],
+            );
             HeatCore::add_clue_aliases(env.clone(), hid, cid, aliases).unwrap_err()
         });
         assert_eq!(err, HuntErrorCode::InvalidAnswer);
@@ -2242,7 +2438,9 @@ mod test {
                 String::from_str(env, "Q"),
                 String::from_str(env, "a"),
                 1,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             let _ = HeatCore::add_clue_aliases(env.clone(), hid, cid, aliases);
         });
@@ -2623,9 +2821,14 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, true, 1).unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
@@ -2645,9 +2848,14 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, true, 1).unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
@@ -2667,9 +2875,14 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, true, 1).unwrap();
             // Hunt is Draft — deactivate must reject it.
             let err = HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap_err();
@@ -2687,13 +2900,28 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 1, true, 1).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                1,
+                true,
+                1,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
-            let err = HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, false, 1).unwrap_err();
+            let err = HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, false, 1)
+                .unwrap_err();
             assert_eq!(err, HuntErrorCode::InvalidHuntStatus);
         });
     }
@@ -2709,9 +2937,14 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, true, 1).unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
@@ -2730,9 +2963,14 @@ mod test {
         let answer = String::from_str(&env, "a");
         with_core_contract(&env, |env, _cid| {
             let hunt_id = HeatCore::create_hunt(
-                env.clone(), creator.clone(),
-                String::from_str(env, "Hunt"), String::from_str(env, "Desc"), None, None,
-            ).unwrap();
+                env.clone(),
+                creator.clone(),
+                String::from_str(env, "Hunt"),
+                String::from_str(env, "Desc"),
+                None,
+                None,
+            )
+            .unwrap();
             HeatCore::add_clue(env.clone(), hunt_id, question, answer, 1, true, 1).unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::deactivate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
@@ -2871,7 +3109,10 @@ mod test {
                 Symbol::try_from_val(env, &topics.get(0).unwrap()).unwrap(),
                 Symbol::new(env, "HuntCancelled")
             );
-            assert_eq!(u64::try_from_val(env, &topics.get(1).unwrap()).unwrap(), hunt_id);
+            assert_eq!(
+                u64::try_from_val(env, &topics.get(1).unwrap()).unwrap(),
+                hunt_id
+            );
 
             let event = HuntCancelledEvent::try_from_val(env, &data).unwrap();
             assert_eq!(
@@ -3160,8 +3401,7 @@ mod test {
         with_core_contract(&env, |env, cid| {
             HeatCore::initialize_admin(env.clone(), admin.clone()).unwrap();
             HeatCore::blacklist_creator(env.clone(), admin.clone(), creator.clone()).unwrap();
-            HeatCore::remove_from_blacklist(env.clone(), admin.clone(), creator.clone())
-                .unwrap();
+            HeatCore::remove_from_blacklist(env.clone(), admin.clone(), creator.clone()).unwrap();
 
             assert!(!HeatCore::is_blacklisted(env.clone(), creator.clone()));
 
@@ -3186,7 +3426,10 @@ mod test {
                 Symbol::try_from_val(env, &topics.get(0).unwrap()).unwrap(),
                 Symbol::new(env, "HuntCreated")
             );
-            assert_eq!(u64::try_from_val(env, &topics.get(1).unwrap()).unwrap(), hunt_id);
+            assert_eq!(
+                u64::try_from_val(env, &topics.get(1).unwrap()).unwrap(),
+                hunt_id
+            );
         });
     }
 
@@ -3219,8 +3462,7 @@ mod test {
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::pause_contract(env.clone(), admin.clone()).unwrap();
 
-            let err =
-                HeatCore::register_player(env.clone(), hunt_id, player.clone()).unwrap_err();
+            let err = HeatCore::register_player(env.clone(), hunt_id, player.clone()).unwrap_err();
             assert_eq!(err, HuntErrorCode::ContractPaused);
             assert!(HeatCore::is_contract_paused(env.clone()));
 
@@ -3620,7 +3862,9 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
@@ -3682,22 +3926,15 @@ mod test {
 
         env.mock_all_auths();
         let err = as_core_contract(&env, &contract_id, |env| {
-            HeatCore::submit_answer(
-                env.clone(),
-                hunt_id,
-                1,
-                player.clone(),
-                answer.clone(),
-            )
-            .unwrap_err()
+            HeatCore::submit_answer(env.clone(), hunt_id, 1, player.clone(), answer.clone())
+                .unwrap_err()
         });
         assert_eq!(err, HuntErrorCode::ContractPaused);
 
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
             HeatCore::unpause_contract(env.clone(), admin.clone()).unwrap();
-            HeatCore::submit_answer(env.clone(), hunt_id, 1, player.clone(), answer)
-                .unwrap();
+            HeatCore::submit_answer(env.clone(), hunt_id, 1, player.clone(), answer).unwrap();
         });
     }
 
@@ -3722,7 +3959,8 @@ mod test {
                 None,
             )
             .unwrap();
-            HeatCore::add_clue(env.clone(), hunt_id, question, answer.clone(), 10, true, 1).unwrap();
+            HeatCore::add_clue(env.clone(), hunt_id, question, answer.clone(), 10, true, 1)
+                .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             hunt_id
         });
@@ -3733,7 +3971,8 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::submit_answer(env.clone(), hunt_id, 1, player.clone(), answer.clone()).unwrap();
+            HeatCore::submit_answer(env.clone(), hunt_id, 1, player.clone(), answer.clone())
+                .unwrap();
         });
         env.mock_all_auths();
         let resubmit = as_core_contract(&env, &contract_id, |env| {
@@ -3747,7 +3986,6 @@ mod test {
         });
         assert_eq!(progress.required_completed_count, 1);
     }
-
 
     fn test_required_completed_counter_stays_isolated_per_player() {
         let env = Env::default();
@@ -3902,7 +4140,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::submit_answer(env.clone(), hunt_id, 2, player.clone(), a, 1, env.ledger().timestamp()).unwrap();
+            HeatCore::submit_answer(
+                env.clone(),
+                hunt_id,
+                2,
+                player.clone(),
+                a,
+                1,
+                env.ledger().timestamp(),
+            )
+            .unwrap();
         });
         let list = as_core_contract(&env, &contract_id, |env| {
             HeatCore::get_completed_clues(env.clone(), hunt_id, player.clone())
@@ -3938,7 +4185,8 @@ mod test {
 
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question, answer.clone(), 10, true, 1).unwrap();
+            HeatCore::add_clue(env.clone(), hunt_id, question, answer.clone(), 10, true, 1)
+                .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4045,7 +4293,9 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 10,
-                false, 1)
+                false,
+                1,
+            )
             .unwrap();
         });
         env.mock_all_auths();
@@ -4056,13 +4306,22 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 5,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::register_player(env.clone(), hunt_id, player_a.clone(), 1, env.ledger().timestamp()).unwrap();
+            HeatCore::register_player(
+                env.clone(),
+                hunt_id,
+                player_a.clone(),
+                1,
+                env.ledger().timestamp(),
+            )
+            .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
@@ -4213,13 +4472,29 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, 1)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                1,
+            )
+            .unwrap();
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 5, false, 1)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                5,
+                false,
+                1,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4321,8 +4596,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4392,8 +4675,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
         env.mock_all_auths();
@@ -4449,8 +4740,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4535,7 +4834,15 @@ mod test {
             env.ledger().set_timestamp(1_700_000_001 + i as u64);
             env.mock_all_auths();
             as_core_contract(&env, &contract_id, |env| {
-                submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                submit_answer(
+                    env,
+                    hunt_id,
+                    1,
+                    player.clone(),
+                    answer.clone(),
+                    i as u64 + 1,
+                )
+                .unwrap();
             });
         }
 
@@ -4548,7 +4855,8 @@ mod test {
         let promoted_player = players.get(total_players - 1).unwrap();
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            let mut progress = Storage::get_player_progress(env, hunt_id, &promoted_player).unwrap();
+            let mut progress =
+                Storage::get_player_progress(env, hunt_id, &promoted_player).unwrap();
             progress.total_score = 999;
             Storage::save_player_progress(env, &progress);
             HeatCore::update_leaderboard_index(env, &progress);
@@ -4589,8 +4897,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4608,14 +4924,23 @@ mod test {
                 env.ledger().set_timestamp(1_700_000_000 + i as u64 + 1);
                 env.mock_all_auths();
                 as_core_contract(&env, &contract_id, |env| {
-                    submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                    submit_answer(
+                        env,
+                        hunt_id,
+                        1,
+                        player.clone(),
+                        answer.clone(),
+                        i as u64 + 1,
+                    )
+                    .unwrap();
                 });
             }
         }
 
         // Get leaderboard and verify it's correctly sorted
         let board = as_core_contract(&env, &contract_id, |env| {
-            HeatCore::get_hunt_leaderboard(env.clone(), hunt_id, crate::MAX_LEADERBOARD_SIZE).unwrap()
+            HeatCore::get_hunt_leaderboard(env.clone(), hunt_id, crate::MAX_LEADERBOARD_SIZE)
+                .unwrap()
         });
 
         // Verify we have up to MAX_LEADERBOARD_SIZE entries
@@ -4662,8 +4987,16 @@ mod test {
         });
         env.mock_all_auths();
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, question.clone(), answer.clone(), 10, true, None)
-                .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
 
@@ -4681,7 +5014,15 @@ mod test {
             env.ledger().set_timestamp(1_700_000_000 + i as u64 + 1);
             env.mock_all_auths();
             as_core_contract(&env, &contract_id, |env| {
-                submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                submit_answer(
+                    env,
+                    hunt_id,
+                    1,
+                    player.clone(),
+                    answer.clone(),
+                    i as u64 + 1,
+                )
+                .unwrap();
             });
         }
 
@@ -4788,7 +5129,9 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
         });
@@ -4864,7 +5207,9 @@ mod test {
                 question.clone(),
                 answer.clone(),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             // Update reward config on the hunt
@@ -4936,7 +5281,9 @@ mod test {
                 SorobanString::from_str(env, "What is 1+1?"),
                 SorobanString::from_str(env, "2"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             // Configure rewards on the hunt: 3 winners sharing 9_000 XLM
@@ -5082,7 +5429,9 @@ mod test {
                 SorobanString::from_str(env, "1+1?"),
                 SorobanString::from_str(env, "2"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             let mut hunt = Storage::get_hunt(env, hunt_id).unwrap();
@@ -5172,7 +5521,9 @@ mod test {
                 SorobanString::from_str(env, "What is 1+1?"),
                 SorobanString::from_str(env, "2"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             let mut hunt = Storage::get_hunt(env, hunt_id).unwrap();
@@ -5279,7 +5630,9 @@ mod test {
                 SorobanString::from_str(env, "What is 1+1?"),
                 SorobanString::from_str(env, "2"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             // Configure rewards: xlm_pool = 6_000, max_winners = 3
@@ -5439,7 +5792,8 @@ mod test {
             .unwrap();
 
             let mut hunt = Storage::get_hunt(env, hid).unwrap();
-            hunt.reward_config = crate::types::HuntRewardConfig::new(env, 1000, false, None, 10, 0, 0);
+            hunt.reward_config =
+                crate::types::HuntRewardConfig::new(env, 1000, false, None, 10, 0, 0);
             Storage::save_hunt(env, &hunt);
 
             HeatCore::activate_hunt(env.clone(), hid, creator.clone()).unwrap();
@@ -5518,11 +5872,14 @@ mod test {
                 String::from_str(env, "Q"),
                 String::from_str(env, "a"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             let mut hunt = Storage::get_hunt(env, hid).unwrap();
-            hunt.reward_config = crate::types::HuntRewardConfig::new(env, 1000, false, None, 10, 0, 0);
+            hunt.reward_config =
+                crate::types::HuntRewardConfig::new(env, 1000, false, None, 10, 0, 0);
             Storage::save_hunt(env, &hunt);
 
             HeatCore::activate_hunt(env.clone(), hid, creator.clone()).unwrap();
@@ -5642,7 +5999,9 @@ mod test {
                 String::from_str(env, "Q1"),
                 String::from_str(env, "a1"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
             HeatCore::add_clue(
                 env.clone(),
@@ -5650,11 +6009,14 @@ mod test {
                 String::from_str(env, "Q2"),
                 String::from_str(env, "a2"),
                 10,
-                true, 1)
+                true,
+                1,
+            )
             .unwrap();
 
             let mut hunt = Storage::get_hunt(env, hunt_id).unwrap();
-            hunt.reward_config = crate::types::HuntRewardConfig::new(env, 1000, false, None, 5, 0, 0);
+            hunt.reward_config =
+                crate::types::HuntRewardConfig::new(env, 1000, false, None, 5, 0, 0);
             Storage::save_hunt(env, &hunt);
 
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
@@ -5845,87 +6207,91 @@ mod test {
         let (hunt_id, contract_id) =
             setup_completed_hunt_with_rewards(&env, &creator, &player, 5, 1000);
 
-#[test]
-fn test_get_hunt_statistics_mixed_completion_states() {
-    let env = Env::default();
-    env.ledger().set_timestamp(1_700_000_000);
+        #[test]
+        fn test_get_hunt_statistics_mixed_completion_states() {
+            let env = Env::default();
+            env.ledger().set_timestamp(1_700_000_000);
 
-    let creator = Address::generate(&env);
-    let player1 = Address::generate(&env);
-    let player2 = Address::generate(&env);
-    let player3 = Address::generate(&env);
-    let question = String::from_str(&env, "Q");
-    let answer = String::from_str(&env, "a");
+            let creator = Address::generate(&env);
+            let player1 = Address::generate(&env);
+            let player2 = Address::generate(&env);
+            let player3 = Address::generate(&env);
+            let question = String::from_str(&env, "Q");
+            let answer = String::from_str(&env, "a");
 
-    // Register contract and create hunt
-    let contract_id = env.register(super::HeatCore, ());
-    let hunt_id = execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::create_hunt(
-            env.clone(),
-            creator.clone(),
-            String::from_str(env, "Mixed Hunt"),
-            String::from_str(env, "Desc"),
-            None,
-            None,
-        )
-        .unwrap()
-    });
+            // Register contract and create hunt
+            let contract_id = env.register(super::HeatCore, ());
+            let hunt_id = execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::create_hunt(
+                    env.clone(),
+                    creator.clone(),
+                    String::from_str(env, "Mixed Hunt"),
+                    String::from_str(env, "Desc"),
+                    None,
+                    None,
+                )
+                .unwrap()
+            });
 
-    // Add a single required clue worth 10 points and activate
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::add_clue(
-            env.clone(),
-            hunt_id,
-            question.clone(),
-            answer.clone(),
-            10,
-            true, 1)
-        .unwrap();
-        HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
-    });
+            // Add a single required clue worth 10 points and activate
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::add_clue(
+                    env.clone(),
+                    hunt_id,
+                    question.clone(),
+                    answer.clone(),
+                    10,
+                    true,
+                    1,
+                )
+                .unwrap();
+                HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
+            });
 
-    // Register three players
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::register_player(env.clone(), hunt_id, player1.clone()).unwrap();
-    });
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::register_player(env.clone(), hunt_id, player2.clone()).unwrap();
-    });
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::register_player(env.clone(), hunt_id, player3.clone()).unwrap();
-    });
+            // Register three players
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::register_player(env.clone(), hunt_id, player1.clone()).unwrap();
+            });
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::register_player(env.clone(), hunt_id, player2.clone()).unwrap();
+            });
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::register_player(env.clone(), hunt_id, player3.clone()).unwrap();
+            });
 
-    // Player1 and Player2 solve the required clue
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::submit_answer(env.clone(), hunt_id, 1, player1.clone(), answer.clone()).unwrap();
-    });
-    env.mock_all_auths();
-    execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::submit_answer(env.clone(), hunt_id, 1, player2.clone(), answer.clone()).unwrap();
-    });
+            // Player1 and Player2 solve the required clue
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::submit_answer(env.clone(), hunt_id, 1, player1.clone(), answer.clone())
+                    .unwrap();
+            });
+            env.mock_all_auths();
+            execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::submit_answer(env.clone(), hunt_id, 1, player2.clone(), answer.clone())
+                    .unwrap();
+            });
 
-    // Player3 remains incomplete (no submissions)
+            // Player3 remains incomplete (no submissions)
 
-    // Fetch statistics and validate exact invariants
-    let stats = execute_in_contract(&env, &contract_id, |env| {
-        HeatCore::get_hunt_statistics(env.clone(), hunt_id).unwrap()
-    });
+            // Fetch statistics and validate exact invariants
+            let stats = execute_in_contract(&env, &contract_id, |env| {
+                HeatCore::get_hunt_statistics(env.clone(), hunt_id).unwrap()
+            });
 
-    // 3 players total, 2 completed -> floor(2/3*100) == 66
-    assert_eq!(stats.total_players, 3);
-    assert_eq!(stats.completed_count, 2);
-    assert_eq!(stats.completion_rate_percent, 66);
+            // 3 players total, 2 completed -> floor(2/3*100) == 66
+            assert_eq!(stats.total_players, 3);
+            assert_eq!(stats.completed_count, 2);
+            assert_eq!(stats.completion_rate_percent, 66);
 
-    // Two players solved the single 10-point required clue => total 20
-    // Average must be computed over all 3 participants: floor(20 / 3) == 6
-    assert_eq!(stats.total_score_sum, 20);
-    assert_eq!(stats.average_score, 6);
-}
+            // Two players solved the single 10-point required clue => total 20
+            // Average must be computed over all 3 participants: floor(20 / 3) == 6
+            assert_eq!(stats.total_score_sum, 20);
+            assert_eq!(stats.average_score, 6);
+        }
 
         // Try to complete the hunt — should fail with InvalidHuntStatus
         env.mock_all_auths();
@@ -6010,23 +6376,41 @@ fn test_get_hunt_statistics_mixed_completion_states() {
         assert!(score1 >= 0, "Score must be non-negative");
 
         let score2 = HeatCore::calculate_score(&hunt, &clue, 0, 1000);
-        assert!(score2 >= 0, "Score must be non-negative even with large time");
+        assert!(
+            score2 >= 0,
+            "Score must be non-negative even with large time"
+        );
 
         // Test 2: Higher difficulty always means higher score (same time)
-        let clue_easy = Clue { difficulty: 1, ..clue.clone() };
-        let clue_hard = Clue { difficulty: 5, ..clue.clone() };
+        let clue_easy = Clue {
+            difficulty: 1,
+            ..clue.clone()
+        };
+        let clue_hard = Clue {
+            difficulty: 5,
+            ..clue.clone()
+        };
         let score_easy = HeatCore::calculate_score(&hunt, &clue_easy, 0, 50);
         let score_hard = HeatCore::calculate_score(&hunt, &clue_hard, 0, 50);
-        assert!(score_hard > score_easy, "Higher difficulty must yield higher score");
+        assert!(
+            score_hard > score_easy,
+            "Higher difficulty must yield higher score"
+        );
 
         // Test 3: Time bonus never exceeds start multiplier
         let score_at_start = HeatCore::calculate_score(&hunt, &clue, 0, 0);
         let base_with_difficulty = clue.points * clue.difficulty;
         let max_possible_score = base_with_difficulty * hunt.start_multiplier_bps / 10000;
-        assert_eq!(score_at_start, max_possible_score, "Score at start must be max possible");
+        assert_eq!(
+            score_at_start, max_possible_score,
+            "Score at start must be max possible"
+        );
 
         let score_later = HeatCore::calculate_score(&hunt, &clue, 0, 100);
-        assert!(score_later <= max_possible_score, "Later scores must not exceed start bonus");
+        assert!(
+            score_later <= max_possible_score,
+            "Later scores must not exceed start bonus"
+        );
 
         // Test 4: (Unit test for sum) Progress total score should sum clues
         // We test this via contract interaction
@@ -6045,7 +6429,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
                 0,
                 Some(20000),
-            ).unwrap();
+            )
+            .unwrap();
 
             HeatCore::add_clue(
                 env.clone(),
@@ -6055,7 +6440,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 10,
                 true,
                 Some(1),
-            ).unwrap();
+            )
+            .unwrap();
 
             HeatCore::add_clue(
                 env.clone(),
@@ -6065,22 +6451,45 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 10,
                 false,
                 Some(1),
-            ).unwrap();
+            )
+            .unwrap();
 
             HeatCore::activate_hunt(env.clone(), hunt_id, creator.clone()).unwrap();
             HeatCore::register_player(env.clone(), hunt_id, player.clone()).unwrap();
 
             let time = env.ledger().timestamp();
-            submit_answer(env.clone(), hunt_id, 1, player.clone(), soroban_sdk::String::from_str(env, "A1"), 1).unwrap();
-            let progress1 = HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
+            submit_answer(
+                env.clone(),
+                hunt_id,
+                1,
+                player.clone(),
+                soroban_sdk::String::from_str(env, "A1"),
+                1,
+            )
+            .unwrap();
+            let progress1 =
+                HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
             let score_clue1 = progress1.total_score;
 
-            submit_answer(env.clone(), hunt_id, 2, player.clone(), soroban_sdk::String::from_str(env, "A2"), 2).unwrap();
-            let progress2 = HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
+            submit_answer(
+                env.clone(),
+                hunt_id,
+                2,
+                player.clone(),
+                soroban_sdk::String::from_str(env, "A2"),
+                2,
+            )
+            .unwrap();
+            let progress2 =
+                HeatCore::get_player_progress(env.clone(), hunt_id, player.clone()).unwrap();
             let total = progress2.total_score;
 
             // Since both submitted at same time (same multiplier), total should be sum of individual scores
-            assert_eq!(total, score_clue1 * 2, "Total score should be sum of clue scores");
+            assert_eq!(
+                total,
+                score_clue1 * 2,
+                "Total score should be sum of clue scores"
+            );
         });
     }
 
@@ -6166,7 +6575,10 @@ fn test_get_hunt_statistics_mixed_completion_states() {
     // ========== Full Hunt Lifecycle Integration Tests ==========
     #[test]
     fn test_full_lifecycle_xlm_rewards() {
-        use crate::types::{ClueAddedEvent, ClueCompletedEvent, HuntActivatedEvent, HuntCompletedEvent, PlayerRegisteredEvent};
+        use crate::types::{
+            ClueAddedEvent, ClueCompletedEvent, HuntActivatedEvent, HuntCompletedEvent,
+            PlayerRegisteredEvent,
+        };
         use soroban_sdk::testutils::Events as _;
 
         let env = Env::default();
@@ -6196,7 +6608,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
                 0,
                 Some(20000),
-            ).unwrap()
+            )
+            .unwrap()
         });
 
         // 2. Add clues
@@ -6215,7 +6628,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 10,
                 true,
                 Some(1),
-            ).unwrap()
+            )
+            .unwrap()
         });
 
         env.mock_all_auths();
@@ -6228,7 +6642,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 20,
                 false,
                 Some(2),
-            ).unwrap()
+            )
+            .unwrap()
         });
 
         // Configure reward config
@@ -6253,8 +6668,24 @@ fn test_get_hunt_statistics_mixed_completion_states() {
         // 5. Submit answers
         env.mock_all_auths();
         as_core_contract(&env, &core_id, |env| {
-            submit_answer(env.clone(), hunt_id, clue1_id, player.clone(), a1.clone(), 1).unwrap();
-            submit_answer(env.clone(), hunt_id, clue2_id, player.clone(), a2.clone(), 2).unwrap();
+            submit_answer(
+                env.clone(),
+                hunt_id,
+                clue1_id,
+                player.clone(),
+                a1.clone(),
+                1,
+            )
+            .unwrap();
+            submit_answer(
+                env.clone(),
+                hunt_id,
+                clue2_id,
+                player.clone(),
+                a2.clone(),
+                2,
+            )
+            .unwrap();
         });
 
         // Set up reward pool
@@ -6282,7 +6713,7 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         // Verify events
         let events = env.events().all();
-        let event_symbols: Vec<_> = events.iter().map(|e| e.0.1).collect();
+        let event_symbols: Vec<_> = events.iter().map(|e| e.0 .1).collect();
 
         assert!(event_symbols.contains(&symbol_short!("ClueAdded")));
         assert!(event_symbols.contains(&symbol_short!("HuntActivated")));
@@ -6293,8 +6724,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
     #[test]
     fn test_full_lifecycle_nft_rewards() {
-        use soroban_sdk::testutils::Events as _;
         use nft_reward::NftReward;
+        use soroban_sdk::testutils::Events as _;
 
         let env = Env::default();
         env.ledger().set_timestamp(1_700_000_000);
@@ -6304,7 +6735,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         let nft_contract_id = env.register(NftReward, ());
 
-        let (reward_manager_id, token_address, token_admin) = setup_reward_manager(&env, Some(&nft_contract_id));
+        let (reward_manager_id, token_address, token_admin) =
+            setup_reward_manager(&env, Some(&nft_contract_id));
 
         let core_id = env.register(HeatCore, ());
 
@@ -6319,27 +6751,21 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
                 0,
                 None,
-            ).unwrap()
+            )
+            .unwrap()
         });
 
         let q = String::from_str(&env, "2+2?");
         let a = String::from_str(&env, "4");
         env.mock_all_auths();
         let clue_id = as_core_contract(&env, &core_id, |env| {
-            HeatCore::add_clue(
-                env.clone(),
-                hunt_id,
-                q.clone(),
-                a.clone(),
-                10,
-                true,
-                None,
-            ).unwrap()
+            HeatCore::add_clue(env.clone(), hunt_id, q.clone(), a.clone(), 10, true, None).unwrap()
         });
 
         as_core_contract(&env, &core_id, |env| {
             let mut hunt = Storage::get_hunt(env, hunt_id).unwrap();
-            hunt.reward_config = crate::types::RewardConfig::new(0, true, Some(nft_contract_id.clone()), 1);
+            hunt.reward_config =
+                crate::types::RewardConfig::new(0, true, Some(nft_contract_id.clone()), 1);
             Storage::save_hunt(env, &hunt);
         });
 
@@ -6378,8 +6804,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
     #[test]
     fn test_full_lifecycle_both_rewards() {
-        use soroban_sdk::testutils::Events as _;
         use nft_reward::NftReward;
+        use soroban_sdk::testutils::Events as _;
 
         let env = Env::default();
         env.ledger().set_timestamp(1_700_000_000);
@@ -6389,7 +6815,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         let nft_contract_id = env.register(NftReward, ());
 
-        let (reward_manager_id, token_address, token_admin) = setup_reward_manager(&env, Some(&nft_contract_id));
+        let (reward_manager_id, token_address, token_admin) =
+            setup_reward_manager(&env, Some(&nft_contract_id));
         let sac_client = token::StellarAssetClient::new(&env, &token_address);
         let token_client = token::Client::new(&env, &token_address);
         sac_client.mint(&funder, &10_000);
@@ -6407,7 +6834,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
                 0,
                 Some(30000),
-            ).unwrap()
+            )
+            .unwrap()
         });
 
         let q1 = String::from_str(&env, "2+2?");
@@ -6417,13 +6845,32 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         env.mock_all_auths();
         as_core_contract(&env, &core_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, q1.clone(), a1.clone(), 10, true, Some(1)).unwrap();
-            HeatCore::add_clue(env.clone(), hunt_id, q2.clone(), a2.clone(), 20, false, Some(2)).unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                q1.clone(),
+                a1.clone(),
+                10,
+                true,
+                Some(1),
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                q2.clone(),
+                a2.clone(),
+                20,
+                false,
+                Some(2),
+            )
+            .unwrap();
         });
 
         as_core_contract(&env, &core_id, |env| {
             let mut hunt = Storage::get_hunt(env, hunt_id).unwrap();
-            hunt.reward_config = crate::types::RewardConfig::new(8000, true, Some(nft_contract_id.clone()), 2);
+            hunt.reward_config =
+                crate::types::RewardConfig::new(8000, true, Some(nft_contract_id.clone()), 2);
             Storage::save_hunt(env, &hunt);
         });
 
@@ -6466,7 +6913,7 @@ fn test_get_hunt_statistics_mixed_completion_states() {
         assert_eq!(player_nfts.len(), 1);
 
         let events = env.events().all();
-        let event_symbols: Vec<_> = events.iter().map(|e| e.0.1).collect();
+        let event_symbols: Vec<_> = events.iter().map(|e| e.0 .1).collect();
 
         assert!(event_symbols.contains(&symbol_short!("ClueAdded")));
         assert!(event_symbols.contains(&symbol_short!("HuntActivated")));
@@ -6528,7 +6975,8 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         // After player registration, hunt data must still be readable.
         as_core_contract(&env, &contract_id, |env| {
-            let hunt = Storage::get_hunt(env, hunt_id).expect("hunt must survive player registration");
+            let hunt =
+                Storage::get_hunt(env, hunt_id).expect("hunt must survive player registration");
             assert_eq!(hunt.hunt_id, hunt_id);
             assert_eq!(hunt.status, HuntStatus::Active);
             assert_eq!(hunt.total_clues, 1);
@@ -6581,14 +7029,26 @@ fn test_get_hunt_statistics_mixed_completion_states() {
             .unwrap();
             HeatCore::activate_hunt(env.clone(), hid, creator.clone()).unwrap();
             HeatCore::register_player(env.clone(), hid, player.clone()).unwrap();
-            submit_answer(env, hid, 1, player.clone(), String::from_str(env, "paris"), 1).unwrap();
+            submit_answer(
+                env,
+                hid,
+                1,
+                player.clone(),
+                String::from_str(env, "paris"),
+                1,
+            )
+            .unwrap();
             hid
         });
 
         // Clue list query must still return both clues after the player submitted an answer.
         as_core_contract(&env, &contract_id, |env| {
             let clues = Storage::list_clues_for_hunt(env, hunt_id);
-            assert_eq!(clues.len(), 2, "both clues must be in persistent index after player submission");
+            assert_eq!(
+                clues.len(),
+                2,
+                "both clues must be in persistent index after player submission"
+            );
             let clue1 = Storage::get_clue(env, hunt_id, 1).expect("clue 1 must be readable");
             let clue2 = Storage::get_clue(env, hunt_id, 2).expect("clue 2 must be readable");
             assert_eq!(clue1.points, 20);
@@ -6625,15 +7085,46 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         // Stage 1: add clues — hunt and clue data both readable.
         as_core_contract(&env, &contract_id, |env| {
-            HeatCore::add_clue(env.clone(), hunt_id, String::from_str(env, "Q1"), String::from_str(env, "ans1"), 10, true, None).unwrap();
-            HeatCore::add_clue(env.clone(), hunt_id, String::from_str(env, "Q2"), String::from_str(env, "ans2"), 20, false, None).unwrap();
-            HeatCore::add_clue(env.clone(), hunt_id, String::from_str(env, "Q3"), String::from_str(env, "ans3"), 30, false, None).unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                String::from_str(env, "Q1"),
+                String::from_str(env, "ans1"),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                String::from_str(env, "Q2"),
+                String::from_str(env, "ans2"),
+                20,
+                false,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                hunt_id,
+                String::from_str(env, "Q3"),
+                String::from_str(env, "ans3"),
+                30,
+                false,
+                None,
+            )
+            .unwrap();
         });
 
         as_core_contract(&env, &contract_id, |env| {
             let hunt = Storage::get_hunt(env, hunt_id).unwrap();
             assert_eq!(hunt.total_clues, 3, "stage 1: hunt must report 3 clues");
-            assert_eq!(Storage::list_clues_for_hunt(env, hunt_id).len(), 3, "stage 1: clue index must have 3 entries");
+            assert_eq!(
+                Storage::list_clues_for_hunt(env, hunt_id).len(),
+                3,
+                "stage 1: clue index must have 3 entries"
+            );
         });
 
         // Stage 2: activate and register two players.
@@ -6645,28 +7136,59 @@ fn test_get_hunt_statistics_mixed_completion_states() {
 
         as_core_contract(&env, &contract_id, |env| {
             let hunt = Storage::get_hunt(env, hunt_id).unwrap();
-            assert_eq!(hunt.status, HuntStatus::Active, "stage 2: hunt must be active");
-            assert_eq!(Storage::list_clues_for_hunt(env, hunt_id).len(), 3, "stage 2: clue index intact after registration");
-            let prog_a = Storage::get_player_progress(env, hunt_id, &player_a).expect("player A must be registered");
-            let prog_b = Storage::get_player_progress(env, hunt_id, &player_b).expect("player B must be registered");
+            assert_eq!(
+                hunt.status,
+                HuntStatus::Active,
+                "stage 2: hunt must be active"
+            );
+            assert_eq!(
+                Storage::list_clues_for_hunt(env, hunt_id).len(),
+                3,
+                "stage 2: clue index intact after registration"
+            );
+            let prog_a = Storage::get_player_progress(env, hunt_id, &player_a)
+                .expect("player A must be registered");
+            let prog_b = Storage::get_player_progress(env, hunt_id, &player_b)
+                .expect("player B must be registered");
             assert!(!prog_a.is_completed);
             assert!(!prog_b.is_completed);
         });
 
         // Stage 3: player A completes the required clue.
         as_core_contract(&env, &contract_id, |env| {
-            submit_answer(env, hunt_id, 1, player_a.clone(), String::from_str(env, "ans1"), 1).unwrap();
+            submit_answer(
+                env,
+                hunt_id,
+                1,
+                player_a.clone(),
+                String::from_str(env, "ans1"),
+                1,
+            )
+            .unwrap();
         });
 
         // After player A's submission, hunt and clue data must be unchanged and readable.
         as_core_contract(&env, &contract_id, |env| {
             let hunt = Storage::get_hunt(env, hunt_id).unwrap();
-            assert_eq!(hunt.total_clues, 3, "stage 3: hunt total_clues must not be mutated by player submission");
-            assert_eq!(Storage::list_clues_for_hunt(env, hunt_id).len(), 3, "stage 3: clue index must be unchanged");
+            assert_eq!(
+                hunt.total_clues, 3,
+                "stage 3: hunt total_clues must not be mutated by player submission"
+            );
+            assert_eq!(
+                Storage::list_clues_for_hunt(env, hunt_id).len(),
+                3,
+                "stage 3: clue index must be unchanged"
+            );
             let prog_a = Storage::get_player_progress(env, hunt_id, &player_a).unwrap();
-            assert!(prog_a.total_score > 0, "stage 3: player A score must be > 0 after solving clue 1");
+            assert!(
+                prog_a.total_score > 0,
+                "stage 3: player A score must be > 0 after solving clue 1"
+            );
             let prog_b = Storage::get_player_progress(env, hunt_id, &player_b).unwrap();
-            assert_eq!(prog_b.total_score, 0, "stage 3: player B score must still be 0");
+            assert_eq!(
+                prog_b.total_score, 0,
+                "stage 3: player B score must still be 0"
+            );
         });
     }
 
@@ -6705,17 +7227,52 @@ fn test_get_hunt_statistics_mixed_completion_states() {
             )
             .unwrap();
             // Hunt A gets 2 clues, Hunt B gets 1.
-            HeatCore::add_clue(env.clone(), a, String::from_str(env, "Q1"), String::from_str(env, "a1"), 5, true, None).unwrap();
-            HeatCore::add_clue(env.clone(), a, String::from_str(env, "Q2"), String::from_str(env, "a2"), 5, false, None).unwrap();
-            HeatCore::add_clue(env.clone(), b, String::from_str(env, "Q1"), String::from_str(env, "b1"), 15, true, None).unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                a,
+                String::from_str(env, "Q1"),
+                String::from_str(env, "a1"),
+                5,
+                true,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                a,
+                String::from_str(env, "Q2"),
+                String::from_str(env, "a2"),
+                5,
+                false,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                b,
+                String::from_str(env, "Q1"),
+                String::from_str(env, "b1"),
+                15,
+                true,
+                None,
+            )
+            .unwrap();
             (a, b)
         });
 
         as_core_contract(&env, &contract_id, |env| {
             let clues_a = Storage::list_clues_for_hunt(env, hunt_a);
             let clues_b = Storage::list_clues_for_hunt(env, hunt_b);
-            assert_eq!(clues_a.len(), 2, "Hunt A must have exactly 2 clues in its persistent index");
-            assert_eq!(clues_b.len(), 1, "Hunt B must have exactly 1 clue in its persistent index");
+            assert_eq!(
+                clues_a.len(),
+                2,
+                "Hunt A must have exactly 2 clues in its persistent index"
+            );
+            assert_eq!(
+                clues_b.len(),
+                1,
+                "Hunt B must have exactly 1 clue in its persistent index"
+            );
             assert_eq!(Storage::get_clue_counter(env, hunt_a), 2);
             assert_eq!(Storage::get_clue_counter(env, hunt_b), 1);
         });
@@ -6751,11 +7308,19 @@ fn test_get_hunt_statistics_mixed_completion_states() {
         }
 
         for (i, id) in ids.iter().enumerate() {
-            assert_eq!(*id, (i as u64) + 1, "hunt IDs must be sequential starting from 1");
+            assert_eq!(
+                *id,
+                (i as u64) + 1,
+                "hunt IDs must be sequential starting from 1"
+            );
         }
 
         as_core_contract(&env, &contract_id, |env| {
-            assert_eq!(Storage::get_hunt_counter(env), 5, "persistent counter must reflect all 5 created hunts");
+            assert_eq!(
+                Storage::get_hunt_counter(env),
+                5,
+                "persistent counter must reflect all 5 created hunts"
+            );
         });
     }
 
@@ -6871,7 +7436,15 @@ fn test_get_hunt_statistics_mixed_completion_states() {
             });
             env.mock_all_auths();
             as_core_contract(&env, &contract_id, |env| {
-                submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                submit_answer(
+                    env,
+                    hunt_id,
+                    1,
+                    player.clone(),
+                    answer.clone(),
+                    i as u64 + 1,
+                )
+                .unwrap();
             });
         }
 
@@ -6910,7 +7483,7 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
             )
             .unwrap();
-            
+
             // Set up reward config with max 3 winners
             let mut hunt = Storage::get_hunt(env, id).unwrap();
             hunt.reward_config = crate::types::RewardConfig::new(0, false, None, 3);
@@ -6945,7 +7518,15 @@ fn test_get_hunt_statistics_mixed_completion_states() {
             env.ledger().set_timestamp(1_700_000_000 + i as u64 + 1);
             env.mock_all_auths();
             as_core_contract(&env, &contract_id, |env| {
-                submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                submit_answer(
+                    env,
+                    hunt_id,
+                    1,
+                    player.clone(),
+                    answer.clone(),
+                    i as u64 + 1,
+                )
+                .unwrap();
             });
         }
 
@@ -6984,8 +7565,26 @@ fn test_get_hunt_statistics_mixed_completion_states() {
                 None,
             )
             .unwrap();
-            HeatCore::add_clue(env.clone(), id, question.clone(), answer.clone(), 10, true, None).unwrap();
-            HeatCore::add_clue(env.clone(), id, String::from_str(env, "Q2"), String::from_str(env, "A2"), 20, false, None).unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                id,
+                question.clone(),
+                answer.clone(),
+                10,
+                true,
+                None,
+            )
+            .unwrap();
+            HeatCore::add_clue(
+                env.clone(),
+                id,
+                String::from_str(env, "Q2"),
+                String::from_str(env, "A2"),
+                20,
+                false,
+                None,
+            )
+            .unwrap();
             HeatCore::activate_hunt(env.clone(), id, creator.clone()).unwrap();
             id
         });
@@ -7002,12 +7601,28 @@ fn test_get_hunt_statistics_mixed_completion_states() {
             });
             env.mock_all_auths();
             as_core_contract(&env, &contract_id, |env| {
-                submit_answer(env, hunt_id, 1, player.clone(), answer.clone(), i as u64 + 1).unwrap();
+                submit_answer(
+                    env,
+                    hunt_id,
+                    1,
+                    player.clone(),
+                    answer.clone(),
+                    i as u64 + 1,
+                )
+                .unwrap();
             });
             if i % 2 == 0 {
                 env.mock_all_auths();
                 as_core_contract(&env, &contract_id, |env| {
-                    submit_answer(env, hunt_id, 2, player.clone(), String::from_str(env, "A2"), i as u64 + 1).unwrap();
+                    submit_answer(
+                        env,
+                        hunt_id,
+                        2,
+                        player.clone(),
+                        String::from_str(env, "A2"),
+                        i as u64 + 1,
+                    )
+                    .unwrap();
                 });
             }
         }
@@ -7016,15 +7631,15 @@ fn test_get_hunt_statistics_mixed_completion_states() {
         as_core_contract(&env, &contract_id, |env| {
             let hunt = Storage::get_hunt(env, hunt_id).unwrap();
             assert_eq!(hunt.total_clues, 2);
-            
+
             let clues = Storage::list_clues_for_hunt(env, hunt_id);
             assert_eq!(clues.len(), 2);
-            
+
             for player in players.iter() {
                 let progress = Storage::get_player_progress(env, hunt_id, player).unwrap();
                 assert!(progress.total_score >= 10);
             }
-            
+
             let stats = HeatCore::get_hunt_statistics(env.clone(), hunt_id).unwrap();
             assert_eq!(stats.total_players, num_players);
             assert_eq!(stats.completed_count, num_players);

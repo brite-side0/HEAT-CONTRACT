@@ -1,7 +1,9 @@
 use crate::errors::HuntError;
-use crate::types::{Clue, Hunt, LeaderboardIndexEntry, PlayerProgress, StoredPlayerProgress};
-use soroban_sdk::{symbol_short, Address, Env, IntoVal, Map, Vec, TryFromVal};
+use crate::types::{
+    Clue, Hunt, HuntCache, LeaderboardIndexEntry, PlayerProgress, StoredPlayerProgress,
+};
 use soroban_sdk::xdr::FromXdr;
+use soroban_sdk::{symbol_short, Address, Env, IntoVal, Map, TryFromVal, Vec};
 // Instance TTL constants used by blacklist and contract-pause storage.
 const INSTANCE_TTL_THRESHOLD: u32 = 518_400;
 const INSTANCE_TTL_EXTEND_TO: u32 = 518_400;
@@ -78,36 +80,61 @@ impl Storage {
     const PAUSE_REWARDS_KEY: soroban_sdk::Symbol = symbol_short!("PAUSE_RW");
     const CONTRACT_PAUSED_KEY: soroban_sdk::Symbol = symbol_short!("CPAUSED");
     const BLACKLIST_KEY: soroban_sdk::Symbol = symbol_short!("BLKLST");
+    const HUNT_CACHE_KEY: soroban_sdk::Symbol = symbol_short!("HCACHE");
+    const CACHE_HIT_KEY: soroban_sdk::Symbol = symbol_short!("CHIT");
+    const CACHE_MISS_KEY: soroban_sdk::Symbol = symbol_short!("CMISS");
 
     // Pause functions (granular: registrations, answers, rewards)
     pub fn set_pause_registrations(env: &Env, paused: bool) {
-        env.storage().instance().set(&Self::PAUSE_REGISTRATIONS_KEY, &paused);
+        env.storage()
+            .instance()
+            .set(&Self::PAUSE_REGISTRATIONS_KEY, &paused);
     }
     pub fn is_pause_registrations(env: &Env) -> bool {
-        env.storage().instance().get(&Self::PAUSE_REGISTRATIONS_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::PAUSE_REGISTRATIONS_KEY)
+            .unwrap_or(false)
     }
 
     pub fn set_pause_answers(env: &Env, paused: bool) {
-        env.storage().instance().set(&Self::PAUSE_ANSWERS_KEY, &paused);
+        env.storage()
+            .instance()
+            .set(&Self::PAUSE_ANSWERS_KEY, &paused);
     }
     pub fn is_pause_answers(env: &Env) -> bool {
-        env.storage().instance().get(&Self::PAUSE_ANSWERS_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::PAUSE_ANSWERS_KEY)
+            .unwrap_or(false)
     }
 
     pub fn set_pause_rewards(env: &Env, paused: bool) {
-        env.storage().instance().set(&Self::PAUSE_REWARDS_KEY, &paused);
+        env.storage()
+            .instance()
+            .set(&Self::PAUSE_REWARDS_KEY, &paused);
     }
     pub fn is_pause_rewards(env: &Env) -> bool {
-        env.storage().instance().get(&Self::PAUSE_REWARDS_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::PAUSE_REWARDS_KEY)
+            .unwrap_or(false)
     }
 
     // Global contract pause (emergency stop for all operations)
     pub fn set_contract_paused(env: &Env, paused: bool) {
-        env.storage().instance().set(&Self::CONTRACT_PAUSED_KEY, &paused);
-        env.storage().instance().extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .set(&Self::CONTRACT_PAUSED_KEY, &paused);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
     }
     pub fn is_contract_paused(env: &Env) -> bool {
-        env.storage().instance().get(&Self::CONTRACT_PAUSED_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::CONTRACT_PAUSED_KEY)
+            .unwrap_or(false)
     }
 
     // ========== Hunt Storage Functions ==========
@@ -181,7 +208,9 @@ impl Storage {
         let cache = HuntCache::from_hunt(hunt);
         let key = Self::hunt_cache_key(hunt.hunt_id);
         env.storage().instance().set(&key, &cache);
-        env.storage().instance().extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+        env.storage()
+            .instance()
+            .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
     }
 
     /// Retrieves a HuntCache from instance storage.
@@ -192,7 +221,9 @@ impl Storage {
         let result: Option<HuntCache> = env.storage().instance().get(&key);
         if result.is_some() {
             Self::record_cache_hit(env);
-            env.storage().instance().extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+            env.storage()
+                .instance()
+                .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         } else {
             Self::record_cache_miss(env);
         }
@@ -211,7 +242,9 @@ impl Storage {
     pub fn bump_hunt_cache_ttl(env: &Env, hunt_id: u64) {
         let key = Self::hunt_cache_key(hunt_id);
         if env.storage().instance().has(&key) {
-            env.storage().instance().extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
+            env.storage()
+                .instance()
+                .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
         }
     }
 
@@ -221,11 +254,61 @@ impl Storage {
         env.storage().instance().remove(&Self::CACHE_MISS_KEY);
     }
 
+    /// Increments the instance-storage cache-hit counter (monitoring only).
+    fn record_cache_hit(env: &Env) {
+        let current: u64 = env
+            .storage()
+            .instance()
+            .get(&Self::CACHE_HIT_KEY)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&Self::CACHE_HIT_KEY, &(current + 1));
+    }
+
+    /// Increments the instance-storage cache-miss counter (monitoring only).
+    fn record_cache_miss(env: &Env) {
+        let current: u64 = env
+            .storage()
+            .instance()
+            .get(&Self::CACHE_MISS_KEY)
+            .unwrap_or(0);
+        env.storage()
+            .instance()
+            .set(&Self::CACHE_MISS_KEY, &(current + 1));
+    }
+
     /// Checks whether a HuntCache exists in instance storage.
     /// Useful for cheap existence checks without loading the full Hunt struct.
     pub fn has_hunt_cache(env: &Env, hunt_id: u64) -> bool {
         let key = Self::hunt_cache_key(hunt_id);
         env.storage().instance().has(&key)
+    }
+
+    // ========== Required-Clue Index (persistent storage) ==========
+
+    /// Returns the cached list of required clue IDs for a hunt (empty if unset).
+    pub fn get_required_clues(env: &Env, hunt_id: u64) -> Vec<u32> {
+        let key = (symbol_short!("REQCLU"), hunt_id);
+        env.storage()
+            .persistent()
+            .get(&key)
+            .unwrap_or_else(|| Vec::new(env))
+    }
+
+    /// Stores the list of required clue IDs for a hunt for fast completion checks.
+    pub fn set_required_clues(env: &Env, hunt_id: u64, clues: &Vec<u32>) {
+        let key = (symbol_short!("REQCLU"), hunt_id);
+        env.storage().persistent().set(&key, clues);
+        extend_ttl(env, &key, TtlPolicy::Active);
+    }
+
+    // ========== Player Completion Counter (persistent storage) ==========
+
+    /// Returns the number of hunts a player has fully completed.
+    pub fn get_player_completed_hunt_count(env: &Env, player: &Address) -> u32 {
+        let key = (symbol_short!("PCHC"), player.clone());
+        env.storage().persistent().get(&key).unwrap_or(0)
     }
 
     // ========== Clue Storage Functions ==========
@@ -335,10 +418,12 @@ impl Storage {
         let raw_val: Option<soroban_sdk::Val> = env.storage().persistent().get(&key);
         raw_val.map(|val| {
             if let Ok(bytes) = soroban_sdk::Bytes::try_from_val(env, &val) {
-                let stored: StoredPlayerProgress = StoredPlayerProgress::from_xdr(env, &bytes).unwrap();
+                let stored: StoredPlayerProgress =
+                    StoredPlayerProgress::from_xdr(env, &bytes).unwrap();
                 PlayerProgress::from_stored(stored, player.clone(), hunt_id)
             } else {
-                let stored: StoredPlayerProgress = StoredPlayerProgress::try_from_val(env, &val).unwrap();
+                let stored: StoredPlayerProgress =
+                    StoredPlayerProgress::try_from_val(env, &val).unwrap();
                 PlayerProgress::from_stored(stored, player.clone(), hunt_id)
             }
         })
@@ -386,11 +471,7 @@ impl Storage {
         progress_list
     }
 
-    pub fn save_leaderboard_index(
-        env: &Env,
-        hunt_id: u64,
-        entries: &Vec<LeaderboardIndexEntry>,
-    ) {
+    pub fn save_leaderboard_index(env: &Env, hunt_id: u64, entries: &Vec<LeaderboardIndexEntry>) {
         let key = Self::leaderboard_key(hunt_id);
         env.storage().persistent().set(&key, entries);
         extend_ttl(env, &key, TtlPolicy::Active);
@@ -404,7 +485,6 @@ impl Storage {
         }
         result.unwrap_or_else(|| Vec::new(env))
     }
-
 
     // ========== Helper Functions for Key Generation ==========
 
@@ -750,7 +830,7 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&key)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         // Check if address already exists to avoid duplicates
         if view_only_list.first_index_of(address).is_none() {
             view_only_list.push_back(address.clone());
@@ -771,7 +851,7 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&key)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         if let Some(idx) = view_only_list.first_index_of(address) {
             view_only_list.remove(idx);
             env.storage().instance().set(&key, &view_only_list);
@@ -794,7 +874,7 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&key)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         view_only_list.first_index_of(address).is_some()
     }
 
@@ -824,7 +904,7 @@ impl Storage {
             false
         }
     }
-    
+
     /// Sets the contract admin address.
     /// The admin can manage global view-only access.
     ///
@@ -864,38 +944,57 @@ impl Storage {
     pub fn clear_pending_admin(env: &Env) {
         env.storage().instance().remove(&Self::PENDING_ADMIN_KEY);
     }
-    
+
     // Backward compatibility: general pause
     const PAUSE_KEY: soroban_sdk::Symbol = symbol_short!("PAUSE");
     pub fn set_paused(env: &Env, paused: bool) {
         env.storage().instance().set(&Self::PAUSE_KEY, &paused);
     }
     pub fn is_paused(env: &Env) -> bool {
-        env.storage().instance().get(&Self::PAUSE_KEY).unwrap_or(false)
+        env.storage()
+            .instance()
+            .get(&Self::PAUSE_KEY)
+            .unwrap_or(false)
     }
-    
+
     // Blacklist functions for backward compatibility
     const BLACKLIST_VEC_KEY: soroban_sdk::Symbol = symbol_short!("BLKLST_V");
     pub fn set_blacklisted(env: &Env, address: &Address, blacklisted: bool) {
         if blacklisted {
-            let mut list: Vec<Address> = env.storage().instance().get(&Self::BLACKLIST_VEC_KEY).unwrap_or_else(|| Vec::new(env));
+            let mut list: Vec<Address> = env
+                .storage()
+                .instance()
+                .get(&Self::BLACKLIST_VEC_KEY)
+                .unwrap_or_else(|| Vec::new(env));
             if list.first_index_of(address).is_none() {
                 list.push_back(address.clone());
-                env.storage().instance().set(&Self::BLACKLIST_VEC_KEY, &list);
+                env.storage()
+                    .instance()
+                    .set(&Self::BLACKLIST_VEC_KEY, &list);
             }
         } else {
-            let mut list: Vec<Address> = env.storage().instance().get(&Self::BLACKLIST_VEC_KEY).unwrap_or_else(|| Vec::new(env));
+            let mut list: Vec<Address> = env
+                .storage()
+                .instance()
+                .get(&Self::BLACKLIST_VEC_KEY)
+                .unwrap_or_else(|| Vec::new(env));
             if let Some(idx) = list.first_index_of(address) {
                 list.remove(idx);
-                env.storage().instance().set(&Self::BLACKLIST_VEC_KEY, &list);
+                env.storage()
+                    .instance()
+                    .set(&Self::BLACKLIST_VEC_KEY, &list);
             }
         }
     }
     pub fn is_blacklisted_vec(env: &Env, address: &Address) -> bool {
-        let list: Vec<Address> = env.storage().instance().get(&Self::BLACKLIST_VEC_KEY).unwrap_or_else(|| Vec::new(env));
+        let list: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&Self::BLACKLIST_VEC_KEY)
+            .unwrap_or_else(|| Vec::new(env));
         list.first_index_of(address).is_some()
     }
-    
+
     // Helper functions for emergency stop (placeholder for now)
     pub fn get_active_hunt_ids(_env: &Env) -> Vec<u64> {
         Vec::new(_env)
@@ -916,11 +1015,13 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&Self::GLOBAL_VIEW_ONLY_KEY)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         // Check if address already exists to avoid duplicates
         if view_only_list.first_index_of(address).is_none() {
             view_only_list.push_back(address.clone());
-            env.storage().instance().set(&Self::GLOBAL_VIEW_ONLY_KEY, &view_only_list);
+            env.storage()
+                .instance()
+                .set(&Self::GLOBAL_VIEW_ONLY_KEY, &view_only_list);
         }
     }
 
@@ -935,10 +1036,12 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&Self::GLOBAL_VIEW_ONLY_KEY)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         if let Some(idx) = view_only_list.first_index_of(address) {
             view_only_list.remove(idx);
-            env.storage().instance().set(&Self::GLOBAL_VIEW_ONLY_KEY, &view_only_list);
+            env.storage()
+                .instance()
+                .set(&Self::GLOBAL_VIEW_ONLY_KEY, &view_only_list);
         }
     }
 
@@ -956,7 +1059,7 @@ impl Storage {
             .instance()
             .get::<_, Vec<Address>>(&Self::GLOBAL_VIEW_ONLY_KEY)
             .unwrap_or_else(|| Vec::new(env));
-        
+
         view_only_list.first_index_of(address).is_some()
     }
 
@@ -981,18 +1084,22 @@ impl Storage {
     }
 
     pub fn ban_player(env: &Env, hunt_id: u64, player: &Address) {
-        env.storage().persistent().set(&Self::ban_key(hunt_id, player), &());
+        env.storage()
+            .persistent()
+            .set(&Self::ban_key(hunt_id, player), &());
     }
 
     pub fn unban_player(env: &Env, hunt_id: u64, player: &Address) {
-        env.storage().persistent().remove(&Self::ban_key(hunt_id, player));
+        env.storage()
+            .persistent()
+            .remove(&Self::ban_key(hunt_id, player));
     }
 
     pub fn is_banned(env: &Env, hunt_id: u64, player: &Address) -> bool {
-        env.storage().persistent().has(&Self::ban_key(hunt_id, player))
+        env.storage()
+            .persistent()
+            .has(&Self::ban_key(hunt_id, player))
     }
-
-
 
     // ========== Blacklist Storage Functions ==========
 
@@ -1026,7 +1133,9 @@ impl Storage {
             .get(&Self::BLACKLIST_KEY)
             .unwrap_or(Map::new(env));
         blacklist.set(creator.clone(), blacklisted);
-        env.storage().instance().set(&Self::BLACKLIST_KEY, &blacklist);
+        env.storage()
+            .instance()
+            .set(&Self::BLACKLIST_KEY, &blacklist);
         env.storage()
             .instance()
             .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND_TO);
@@ -1048,7 +1157,9 @@ impl Storage {
     }
 
     pub fn set_rate_limit_admin(env: &Env, admin: &Address) {
-        env.storage().instance().set(&symbol_short!("HRLADM"), admin);
+        env.storage()
+            .instance()
+            .set(&symbol_short!("HRLADM"), admin);
     }
 
     pub fn get_default_hunt_creation_limit(env: &Env) -> u32 {
@@ -1059,7 +1170,9 @@ impl Storage {
     }
 
     pub fn set_default_hunt_creation_limit(env: &Env, limit: u32) {
-        env.storage().instance().set(&symbol_short!("HRLDEF"), &limit);
+        env.storage()
+            .instance()
+            .set(&symbol_short!("HRLDEF"), &limit);
     }
 
     pub fn get_creator_limit_override(env: &Env, creator: &Address) -> Option<u32> {
