@@ -1,0 +1,18 @@
+[package]
+name = "reward-manager"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+reward-interface = { path = "../reward-interface" }
+heat-migration = { path = "../migration", package = "heat-migration" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+
