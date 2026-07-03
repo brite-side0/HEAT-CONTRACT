@@ -37,6 +37,17 @@ impl RewardConfig {
 /// `max_completion_secs >= elapsed` is selected at distribution time; if the
 /// elapsed time exceeds every configured tier, the last (slowest) tier's
 /// amount is used as a fallback so the player still receives a reward.
+/// Pool configuration returned by the RewardManager's `get_pool_config`, shared
+/// across the HeatCore ↔ RewardManager boundary. The field layout must match the
+/// RewardManager's own `RewardPoolConfig` so cross-contract XDR decoding succeeds.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RewardPoolConfig {
+    pub creator: Address,
+    pub min_distribution_amount: i128,
+    pub time_based_tiers: Vec<TimeBasedRewardTier>,
+}
+
 #[contracttype]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TimeBasedRewardTier {
